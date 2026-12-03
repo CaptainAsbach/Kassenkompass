@@ -15,21 +15,256 @@
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <style>
 :root{font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:#17231a;background:#f3f6f3}
-*{box-sizing:border-box}body{margin:0}header{background:#14532d;color:#fff;padding:20px max(16px,calc((100% - 940px)/2))}
-header h1{margin:0;font-size:24px}header p{margin:4px 0 0;color:#dceade}.brand{display:flex;align-items:center;gap:12px}
-main{max-width:940px;margin:20px auto;padding:0 14px 40px}.card{background:#fff;border:1px solid #e0e9e1;border-radius:15px;padding:17px;margin-bottom:15px;box-shadow:0 2px 8px #16331a0c}
-h2{font-size:18px;margin:0 0 14px}.muted{color:#66736a;font-size:13px}.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.between{justify-content:space-between}
-button{border:0;border-radius:10px;padding:11px 15px;background:#166534;color:#fff;font-weight:650;cursor:pointer}button.secondary{background:#e8f0e9;color:#14532d}button.danger{background:#fff0ee;color:#a52a20}button:disabled{opacity:.55}
-input,select,textarea{width:100%;padding:11px;border:1px solid #cbd8cd;border-radius:9px;font:inherit;background:#fff}label{display:block;font-size:13px;font-weight:650;margin-bottom:6px}.field{margin-bottom:12px;flex:1;min-width:180px}
-.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.balance{font-size:30px;font-weight:750;color:#14532d}
-.tabs{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:14px}.tab{background:#e4ece5;color:#24432c}.tab.active{background:#14532d;color:#fff}
-.hidden{display:none!important}.item{padding:12px 0;border-top:1px solid #e6ece6;display:flex;justify-content:space-between;gap:10px}.item:first-child{border-top:0}
-.amount{font-weight:750;white-space:nowrap}.positive{color:#18743b}.negative{color:#b42318}.pill{display:inline-block;border-radius:20px;padding:3px 8px;background:#edf3ee;font-size:11px}.open{background:#fff1d6;color:#805300}
-.receipts{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px}.receipt{font-size:12px;background:#eaf1eb;color:#14532d;padding:6px 9px;border-radius:8px;text-decoration:none;border:0;cursor:pointer;font-weight:650}.receipt:hover{background:#d9e9dc}
-#receiptModal{position:fixed;inset:0;background:#0009;z-index:1000;display:flex;align-items:center;justify-content:center;padding:16px}#receiptModal .modalbox{background:#fff;border-radius:14px;padding:14px;width:min(900px,100%);max-height:92vh;display:flex;flex-direction:column;gap:10px}#receiptPreview{width:100%;height:75vh;object-fit:contain;border:0;background:#f3f6f3}#receiptModal .modalhead{display:flex;justify-content:space-between;align-items:center;gap:10px}
-.notice{font-size:13px;line-height:1.5;background:#fff8e8;border:1px solid #f0dfb5;border-radius:10px;padding:12px}
-.statgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin:12px 0}.stat{background:#f0f6f1;border:1px solid #e0ebe1;border-radius:12px;padding:12px}.stat b{display:block;font-size:19px;color:#14532d;margin-top:4px}.reportbar{height:10px;background:#e8eee9;border-radius:20px;overflow:hidden;margin:7px 0}.reportbar span{display:block;height:100%;background:#27834a;border-radius:20px}.tablewrap{overflow:auto}table{width:100%;border-collapse:collapse;font-size:13px;min-width:620px}th,td{text-align:left;padding:9px;border-bottom:1px solid #e6ece6}th{background:#f2f6f2;position:sticky;top:0}.editbtn{padding:7px 10px;font-size:12px}.deletebtn{padding:7px 10px;font-size:12px;background:#fff1f0;color:#a12622;border:1px solid #f0c9c7}.history{max-height:420px;overflow:auto}.history .item{align-items:flex-start}.syncstate{display:inline-flex;align-items:center;gap:6px;padding:5px 9px;border-radius:20px;background:#edf5ee;color:#14532d;font-size:12px}.chartgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}@media(max-width:600px){.chartgrid{grid-template-columns:1fr}}@media(max-width:650px){.statgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:600px){.grid{grid-template-columns:1fr}.balance{font-size:27px}}
+*{box-sizing:border-box}
+body{margin:0}
+
+/* Kopfbereich */
+header{background:#14532d;color:#fff;padding:20px max(16px,calc((100% - 940px)/2))}
+header h1{margin:0;font-size:24px}
+header p{margin:4px 0 0;color:#dceade}
+.brand{display:flex;align-items:center;gap:12px}
+
+/* Ausklappbarer Kontobereich */
+.account-dropdown{position:relative;margin-top:12px}
+.account-toggle{
+  width:100%;
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  background:transparent;
+  color:#fff;
+  padding:10px 0;
+  border-top:1px solid #ffffff40;
+  border-radius:0;
+  text-align:left;
+  font-size:13px;
+}
+.account-toggle:hover{background:#ffffff10}
+.account-dropdown-content{
+  margin-top:8px;
+  padding:15px;
+  background:#fff;
+  color:#17231a;
+  border-radius:12px;
+  box-shadow:0 4px 12px #0002;
+}
+.account-dropdown-content h3{margin:0 0 8px;font-size:16px}
+.account-dropdown-content p{color:#66736a;font-size:13px;margin:7px 0}
+.account-dropdown-content button{width:100%;margin-top:8px}
+#accountChevron{font-size:19px}
+
+/* Hauptbereich */
+main{max-width:940px;margin:20px auto;padding:0 14px 40px}
+.card{
+  background:#fff;
+  border:1px solid #e0e9e1;
+  border-radius:15px;
+  padding:17px;
+  margin-bottom:15px;
+  box-shadow:0 2px 8px #16331a0c;
+}
+h2{font-size:18px;margin:0 0 14px}
+.muted{color:#66736a;font-size:13px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.between{justify-content:space-between}
+
+/* Schaltflächen */
+button{
+  border:0;
+  border-radius:10px;
+  padding:11px 15px;
+  background:#166534;
+  color:#fff;
+  font-weight:650;
+  cursor:pointer;
+}
+button.secondary{background:#e8f0e9;color:#14532d}
+button.danger{background:#fff0ee;color:#a52a20}
+button:disabled{opacity:.55}
+
+/* Eingabefelder */
+input,select,textarea{
+  width:100%;
+  padding:11px;
+  border:1px solid #cbd8cd;
+  border-radius:9px;
+  font:inherit;
+  background:#fff;
+}
+label{display:block;font-size:13px;font-weight:650;margin-bottom:6px}
+.field{margin-bottom:12px;flex:1;min-width:180px}
+
+/* Raster und Kassenstand */
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.balance{font-size:30px;font-weight:750;color:#14532d}
+
+/* Navigation */
+.tabs{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:14px}
+.tab{background:#e4ece5;color:#24432c}
+.tab.active{background:#14532d;color:#fff}
+.hidden{display:none!important}
+
+/* Buchungen */
+.item{
+  padding:12px 0;
+  border-top:1px solid #e6ece6;
+  display:flex;
+  justify-content:space-between;
+  gap:10px;
+}
+.item:first-child{border-top:0}
+.amount{font-weight:750;white-space:nowrap}
+.positive{color:#18743b}
+.negative{color:#b42318}
+.pill{display:inline-block;border-radius:20px;padding:3px 8px;background:#edf3ee;font-size:11px}
+.open{background:#fff1d6;color:#805300}
+
+/* Belege */
+.receipts{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px}
+.receipt{
+  font-size:12px;
+  background:#eaf1eb;
+  color:#14532d;
+  padding:6px 9px;
+  border-radius:8px;
+  text-decoration:none;
+  border:0;
+  cursor:pointer;
+  font-weight:650;
+}
+.receipt:hover{background:#d9e9dc}
+
+/* Beleg-Vorschau */
+#receiptModal{
+  position:fixed;
+  inset:0;
+  background:#0009;
+  z-index:1000;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  padding:16px;
+}
+#receiptModal .modalbox{
+  background:#fff;
+  border-radius:14px;
+  padding:14px;
+  width:min(900px,100%);
+  max-height:92vh;
+  display:flex;
+  flex-direction:column;
+  gap:10px;
+}
+#receiptPreview{
+  width:100%;
+  height:75vh;
+  object-fit:contain;
+  border:0;
+  background:#f3f6f3;
+}
+#receiptModal .modalhead{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:10px;
+}
+
+/* Hinweise */
+.notice{
+  font-size:13px;
+  line-height:1.5;
+  background:#fff8e8;
+  border:1px solid #f0dfb5;
+  border-radius:10px;
+  padding:12px;
+}
+
+/* Statistiken */
+.statgrid{
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:9px;
+  margin:12px 0;
+}
+.stat{
+  background:#f0f6f1;
+  border:1px solid #e0ebe1;
+  border-radius:12px;
+  padding:12px;
+}
+.stat b{
+  display:block;
+  font-size:19px;
+  color:#14532d;
+  margin-top:4px;
+}
+
+/* Berichte */
+.reportbar{
+  height:10px;
+  background:#e8eee9;
+  border-radius:20px;
+  overflow:hidden;
+  margin:7px 0;
+}
+.reportbar span{
+  display:block;
+  height:100%;
+  background:#27834a;
+  border-radius:20px;
+}
+.tablewrap{overflow:auto}
+table{
+  width:100%;
+  border-collapse:collapse;
+  font-size:13px;
+  min-width:620px;
+}
+th,td{
+  text-align:left;
+  padding:9px;
+  border-bottom:1px solid #e6ece6;
+}
+th{background:#f2f6f2;position:sticky;top:0}
+.editbtn{padding:7px 10px;font-size:12px}
+.deletebtn{
+  padding:7px 10px;
+  font-size:12px;
+  background:#fff1f0;
+  color:#a12622;
+  border:1px solid #f0c9c7;
+}
+
+/* Verlauf und Synchronisierung */
+.history{max-height:420px;overflow:auto}
+.history .item{align-items:flex-start}
+.syncstate{
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  padding:5px 9px;
+  border-radius:20px;
+  background:#edf5ee;
+  color:#14532d;
+  font-size:12px;
+}
+
+/* Diagramme */
+.chartgrid{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:10px;
+}
+
+/* Mobile Darstellung */
+@media(max-width:600px){
+  .chartgrid{grid-template-columns:1fr}
+  .grid{grid-template-columns:1fr}
+  .balance{font-size:27px}
+}
+@media(max-width:650px){
+  .statgrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
 </style>
 </head>
 <body>
@@ -392,8 +627,71 @@ $("logoutBtn").addEventListener("click",async()=>{try{await msalApp.logoutPopup(
     msalApp.setActiveAccount(a);
     $("pwaPanel").classList.add("hidden");
 
-    $("accountStatus").textContent="Angemeldet als: "+a.username;$("loginBtn").classList.add("hidden");$("logoutBtn").classList.remove("hidden");$("syncBtn").classList.remove("hidden");try{await initializeStorage();$("app").classList.remove("hidden");$("date").value=new Date().toISOString().slice(0,10)}catch(x){say(x.message)}}})();
+    $("accountStatus").textContent="Angemeldet als: "+a.username;$("loginBtn").classList.add("hidden");$("logoutBtn").classList.remove("hidden");$("syncBtn").classList.remove("hidden");try{await initializeStorage();updateHeaderAccount();$("app").classList.remove("hidden");$("date").value=new Date().toISOString().slice(0,10)}catch(x){say(x.message)}}})();
+// Kontobereich im Header
+function updateHeaderAccount() {
+  const loggedIn = !!account;
 
+  $("headerConnectionStatus").textContent =
+    loggedIn ? "● OneDrive verbunden" : "● Nicht angemeldet";
+
+  $("accountChevron").textContent = "⌄";
+
+  $("accountEmail").textContent =
+    loggedIn ? account.username : "";
+
+  $("headerLastSync").textContent =
+    loggedIn
+      ? ($("lastSync").textContent || "Noch nicht synchronisiert")
+      : "Bitte anmelden, um OneDrive zu verwenden";
+
+  $("headerSyncBtn").classList.toggle("hidden", !loggedIn);
+  $("headerLogoutBtn").classList.toggle("hidden", !loggedIn);
+  $("headerLoginBtn").classList.toggle("hidden", loggedIn);
+}
+
+// Auf- und Zuklappen
+$("accountToggle").addEventListener("click", () => {
+  const content = $("accountDropdownContent");
+  content.classList.toggle("hidden");
+
+  $("accountChevron").textContent =
+    content.classList.contains("hidden") ? "⌄" : "⌃";
+});
+
+// Manuell synchronisieren
+$("headerSyncBtn").addEventListener("click", async () => {
+  try {
+    say("Synchronisiere …");
+    await initializeStorage();
+    updateHeaderAccount();
+    say("Synchronisierung abgeschlossen.");
+  } catch (x) {
+    setSyncState("Synchronisierung fehlgeschlagen", false);
+    say(x.message);
+  }
+});
+
+// Abmelden
+$("headerLogoutBtn").addEventListener("click", async () => {
+  try {
+    await msalApp.logoutPopup({account});
+    location.reload();
+  } catch (x) {
+    say(x.message);
+  }
+});
+
+// Anmelden
+$("headerLoginBtn").addEventListener("click", () => {
+  say("Microsoft-Anmeldung wird geöffnet …");
+  msalApp.loginRedirect({scopes: SCOPES}).catch(x => {
+    say(x.message || String(x));
+  });
+});
+
+// Anfangszustand anzeigen
+updateHeaderAccount();
 // PWA: Installationshinweis, Offline-Status und kontrollierte Updates
 (()=>{
  const installBtn=$("installBtn"),offline=$("offlineNotice"),update=$("updateNotice"),reload=$("reloadUpdateBtn");
