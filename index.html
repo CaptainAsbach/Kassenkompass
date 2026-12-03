@@ -94,6 +94,7 @@ msalApp.handleRedirectPromise().then(async (result) => {
   if (result) {
     account = result.account;
     msalApp.setActiveAccount(account);
+    $("pwaPanel").classList.add("hidden");
 
     $("accountStatus").textContent = "Angemeldet als: " + account.username;
     $("loginBtn").classList.add("hidden");
@@ -352,7 +353,14 @@ $("loginBtn").addEventListener("click",()=>{
 });
 $("logoutBtn").addEventListener("click",async()=>{try{await msalApp.logoutPopup({account});location.reload()}catch(x){say(x.message)}});
 (function initReports(){let y=new Date().getFullYear();$("reportMonth").value=new Date().toISOString().slice(0,7);for(let n=y-3;n<=y+1;n++){let o=document.createElement("option");o.value=String(n);o.textContent=n;if(n===y)o.selected=true;$("reportYear").appendChild(o)}})();
-(async()=>{let a=msalApp.getAllAccounts()[0];if(a){account=a;msalApp.setActiveAccount(a);$("accountStatus").textContent="Angemeldet als: "+a.username;$("loginBtn").classList.add("hidden");$("logoutBtn").classList.remove("hidden");$("syncBtn").classList.remove("hidden");try{await initializeStorage();$("app").classList.remove("hidden");$("date").value=new Date().toISOString().slice(0,10)}catch(x){say(x.message)}}})();
+(async()=>{
+  let a=msalApp.getAllAccounts()[0];
+  if(a){
+    account=a;
+    msalApp.setActiveAccount(a);
+    $("pwaPanel").classList.add("hidden");
+
+    $("accountStatus").textContent="Angemeldet als: "+a.username;$("loginBtn").classList.add("hidden");$("logoutBtn").classList.remove("hidden");$("syncBtn").classList.remove("hidden");try{await initializeStorage();$("app").classList.remove("hidden");$("date").value=new Date().toISOString().slice(0,10)}catch(x){say(x.message)}}})();
 
 // PWA: Installationshinweis, Offline-Status und kontrollierte Updates
 (()=>{
