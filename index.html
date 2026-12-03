@@ -33,8 +33,40 @@ input,select,textarea{width:100%;padding:11px;border:1px solid #cbd8cd;border-ra
 </style>
 </head>
 <body>
-<header><div class="brand"><svg width="46" height="46" viewBox="0 0 64 64" role="img" aria-label="KassenKompass Logo"><rect x="3" y="3" width="58" height="58" rx="16" fill="#fff" opacity=".14"/><path d="M15 17h27a5 5 0 0 1 5 5v27H21a6 6 0 0 1-6-6z" fill="none" stroke="#fff" stroke-width="3"/><path d="M22 27h17M22 34h12M22 41h9" stroke="#fff" stroke-width="3" stroke-linecap="round"/><circle cx="46" cy="18" r="11" fill="#f3c969" stroke="#fff" stroke-width="2"/><path d="m49 12-2 8-6 5 2-8z" fill="#14532d"/></svg><div><h1>KassenKompass</h1><p>Gemeinsame Kassen einfach verwalten</p></div></div></header>
-<main>
+<header>
+  <div class="brand">
+    <svg width="46" height="46" viewBox="0 0 64 64" role="img" aria-label="KassenKompass Logo">
+      <rect x="3" y="3" width="58" height="58" rx="16" fill="#fff" opacity=".14"/>
+      <path d="M15 17h27a5 5 0 0 1 5 5v27H21a6 6 0 0 1-6-6z" fill="none" stroke="#fff" stroke-width="3"/>
+      <path d="M22 27h17M22 34h12M22 41h9" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
+      <circle cx="46" cy="18" r="11" fill="#f3c969" stroke="#fff" stroke-width="2"/>
+      <path d="m49 12-2 8-6 5 2-8z" fill="#14532d"/>
+    </svg>
+
+    <div>
+      <h1>KassenKompass</h1>
+    </div>
+  </div>
+
+  <div class="account-dropdown">
+    <button id="accountToggle" class="account-toggle" type="button">
+      <span id="headerConnectionStatus">● OneDrive verbunden</span>
+      <span id="accountChevron">⌄</span>
+    </button>
+
+    <div id="accountDropdownContent" class="account-dropdown-content hidden">
+      <h3>Microsoft-Konto</h3>
+      <p id="accountEmail"></p>
+      <p id="headerLastSync">Noch nicht synchronisiert</p>
+
+      <button id="headerSyncBtn" type="button">Jetzt synchronisieren</button>
+      <button id="headerLogoutBtn" type="button">Abmelden</button>
+      <button id="headerLoginBtn" type="button" class="hidden">
+        Mit Microsoft anmelden
+      </button>
+    </div>
+  </div>
+</header>
 
 <section class="card" id="pwaPanel"><div class="row between"><div><h2 style="margin-bottom:4px">KassenKompass installieren</h2><p class="muted" style="margin:0">Zum Startbildschirm hinzufügen und wie eine App öffnen.</p></div><button id="installBtn" class="secondary hidden" type="button">App installieren</button></div><p id="installHelp" class="muted">Android: In Chrome auf ⋮ und „App installieren“ tippen. iPhone: In Safari „Teilen“ und „Zum Home-Bildschirm“ wählen.</p></section>
 <div id="offlineNotice" class="notice hidden" role="status"><strong>Du bist offline.</strong> Die App-Oberfläche kann angezeigt werden. Microsoft-Anmeldung und OneDrive-Synchronisierung benötigen Internet.</div>
