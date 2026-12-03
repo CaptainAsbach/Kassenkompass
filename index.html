@@ -90,6 +90,24 @@ const CLIENT_ID="2216f9f1-ec66-4c5a-91c8-495376dce574";
 const SHARE_ID="u!aHR0cHM6Ly8xZHJ2Lm1zL2YvYy8wODVBQjg5MEM5MEFDRjkzL0FpTW1kaWFNNjNWSHI4blJfV1dJdnpNP2U9bWlZdTJu";
 const SCOPES=["Files.ReadWrite"],GRAPH="https://graph.microsoft.com/v1.0";
 const msalApp=new msal.PublicClientApplication({auth:{clientId:CLIENT_ID,authority:"https://login.microsoftonline.com/consumers/",redirectUri:window.location.origin + window.location.pathname},cache:{cacheLocation:"sessionStorage"}});
+msalApp.handleRedirectPromise().then(async (result) => {
+  if (result) {
+    account = result.account;
+    msalApp.setActiveAccount(account);
+
+    $("accountStatus").textContent = "Angemeldet als: " + account.username;
+    $("loginBtn").classList.add("hidden");
+    $("logoutBtn").classList.remove("hidden");
+    $("syncBtn").classList.remove("hidden");
+
+    await initializeStorage();
+    $("app").classList.remove("hidden");
+    $("date").value = new Date().toISOString().slice(0,10);
+    say("OneDrive verbunden.");
+  }
+}).catch(error => {
+  say(error.message || String(error));
+});
 let account=null,driveId=null,rootFolderId=null,dataFile=null,editingEntryId=null,yearFolderCache={},state={cashbooks:[],trash:[],active:null,auditLog:[]},saving=false,receiptObjectUrl=null,lastLoadedETag=null,backupFolderId=null;
 const $=id=>document.getElementById(id),euro=n=>Number(n||0).toLocaleString("de-DE",{style:"currency",currency:"EUR"});
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -326,7 +344,12 @@ $("monthExcel").addEventListener("click",()=>{try{let v=$("reportMonth").value;i
 $("yearExcel").addEventListener("click",()=>{try{let v=$("reportYear").value;if(!v)throw Error("Bitte ein Jahr auswählen.");exportExcel("year",v)}catch(x){$("reportStatus").textContent=x.message}});
 $("syncBtn").addEventListener("click",async()=>{try{say("Synchronisiere …");await initializeStorage();say("Synchronisierung abgeschlossen.")}catch(x){setSyncState("Synchronisierung fehlgeschlagen",false);say(x.message)}});
 $("refreshBackups").addEventListener("click",loadBackups);$("restoreBackup").addEventListener("click",restoreSelectedBackup);
-$("loginBtn").addEventListener("click",async()=>{try{say("Microsoft-Anmeldung wird geöffnet …");let r=await msalApp.loginPopup({scopes:SCOPES});account=r.account;msalApp.setActiveAccount(account);$("accountStatus").textContent="Angemeldet als: "+account.username;$("loginBtn").classList.add("hidden");$("logoutBtn").classList.remove("hidden");$("syncBtn").classList.remove("hidden");await initializeStorage();$("app").classList.remove("hidden");$("date").value=new Date().toISOString().slice(0,10);say("OneDrive verbunden.")}catch(x){say(x.message||String(x))}});
+$("loginBtn").addEventListener("click",()=>{
+  say("Microsoft-Anmeldung wird geöffnet …");
+  msalApp.loginRedirect({scopes:SCOPES}).catch(x=>{
+    say(x.message || String(x));
+  });
+});
 $("logoutBtn").addEventListener("click",async()=>{try{await msalApp.logoutPopup({account});location.reload()}catch(x){say(x.message)}});
 (function initReports(){let y=new Date().getFullYear();$("reportMonth").value=new Date().toISOString().slice(0,7);for(let n=y-3;n<=y+1;n++){let o=document.createElement("option");o.value=String(n);o.textContent=n;if(n===y)o.selected=true;$("reportYear").appendChild(o)}})();
 (async()=>{let a=msalApp.getAllAccounts()[0];if(a){account=a;msalApp.setActiveAccount(a);$("accountStatus").textContent="Angemeldet als: "+a.username;$("loginBtn").classList.add("hidden");$("logoutBtn").classList.remove("hidden");$("syncBtn").classList.remove("hidden");try{await initializeStorage();$("app").classList.remove("hidden");$("date").value=new Date().toISOString().slice(0,10)}catch(x){say(x.message)}}})();
