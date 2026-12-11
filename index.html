@@ -1,0 +1,977 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#14532d">
+<link rel="manifest" href="./manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="KassenKompass">
+<link rel="apple-touch-icon" href="./icons/icon-192.png?v=20261211">
+<link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png?v=20261211">
+<title>KassenKompass</title>
+<script src="https://alcdn.msauth.net/browser/2.35.0/js/msal-browser.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+:root{font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:#17231a;background:#f3f6f3}
+*{box-sizing:border-box}
+body{margin:0}
+
+/* Kopfbereich */
+header{background:#14532d;color:#fff;padding:20px max(16px,calc((100% - 940px)/2))}
+header h1{margin:0;font-size:24px}
+header p{margin:4px 0 0;color:#dceade}
+.brand{display:flex;align-items:center;gap:12px}
+.brand-logo{display:block;width:56px;height:56px;flex:0 0 56px;object-fit:cover;border-radius:14px}
+
+/* Ausklappbarer Kontobereich */
+.account-dropdown{position:relative;margin-top:12px}
+.account-toggle{
+  width:100%;
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  background:transparent;
+  color:#fff;
+  padding:10px 0;
+  border-top:1px solid #ffffff40;
+  border-radius:0;
+  text-align:left;
+  font-size:13px;
+}
+.account-toggle:hover{background:#ffffff10}
+.account-dropdown-content{
+  margin-top:8px;
+  padding:15px;
+  background:#fff;
+  color:#17231a;
+  border-radius:12px;
+  box-shadow:0 4px 12px #0002;
+}
+.account-dropdown-content h3{margin:0 0 8px;font-size:16px}
+.account-dropdown-content p{color:#66736a;font-size:13px;margin:7px 0}
+.account-dropdown-content button{width:100%;margin-top:8px}
+#accountChevron{font-size:19px}
+
+/* Hauptbereich */
+main{max-width:940px;margin:20px auto;padding:0 14px 40px}
+.card{
+  background:#fff;
+  border:1px solid #e0e9e1;
+  border-radius:15px;
+  padding:17px;
+  margin-bottom:15px;
+  box-shadow:0 2px 8px #16331a0c;
+}
+h2{font-size:18px;margin:0 0 14px}
+.muted{color:#66736a;font-size:13px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.between{justify-content:space-between}
+
+/* Schaltflächen */
+button{
+  border:0;
+  border-radius:10px;
+  padding:11px 15px;
+  background:#166534;
+  color:#fff;
+  font-weight:650;
+  cursor:pointer;
+}
+button.secondary{background:#e8f0e9;color:#14532d}
+button.danger{background:#fff0ee;color:#a52a20}
+button:disabled{opacity:.55}
+
+/* Eingabefelder */
+input,select,textarea{
+  width:100%;
+  padding:11px;
+  border:1px solid #cbd8cd;
+  border-radius:9px;
+  font:inherit;
+  background:#fff;
+}
+label{display:block;font-size:13px;font-weight:650;margin-bottom:6px}
+.field{margin-bottom:12px;flex:1;min-width:180px}
+
+/* Raster und Kassenstand */
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.balance{font-size:30px;font-weight:750;color:#14532d}
+
+/* Navigation */
+.tabs{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:14px}
+.tab{background:#e4ece5;color:#24432c}
+.tab.active{background:#14532d;color:#fff}
+.hidden{display:none!important}
+
+/* Buchungen */
+.item{
+  padding:12px 0;
+  border-top:1px solid #e6ece6;
+  display:flex;
+  justify-content:space-between;
+  gap:10px;
+}
+.item:first-child{border-top:0}
+.amount{font-weight:750;white-space:nowrap}
+.positive{color:#18743b}
+.negative{color:#b42318}
+.pill{display:inline-block;border-radius:20px;padding:3px 8px;background:#edf3ee;font-size:11px}
+.open{background:#fff1d6;color:#805300}
+
+/* Belege */
+.receipts{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px}
+.receipt{
+  font-size:12px;
+  background:#eaf1eb;
+  color:#14532d;
+  padding:6px 9px;
+  border-radius:8px;
+  text-decoration:none;
+  border:0;
+  cursor:pointer;
+  font-weight:650;
+}
+.receipt:hover{background:#d9e9dc}
+
+/* Beleg-Vorschau */
+#receiptModal{
+  position:fixed;
+  inset:0;
+  background:#0009;
+  z-index:1000;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  padding:16px;
+}
+#receiptModal .modalbox{
+  background:#fff;
+  border-radius:14px;
+  padding:14px;
+  width:min(900px,100%);
+  max-height:92vh;
+  display:flex;
+  flex-direction:column;
+  gap:10px;
+}
+#receiptPreview{
+  width:100%;
+  height:75vh;
+  object-fit:contain;
+  border:0;
+  background:#f3f6f3;
+}
+#receiptModal .modalhead{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:10px;
+}
+
+/* Hinweise */
+.notice{
+  font-size:13px;
+  line-height:1.5;
+  background:#fff8e8;
+  border:1px solid #f0dfb5;
+  border-radius:10px;
+  padding:12px;
+}
+
+/* Statistiken */
+.statgrid{
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:9px;
+  margin:12px 0;
+}
+.stat{
+  background:#f0f6f1;
+  border:1px solid #e0ebe1;
+  border-radius:12px;
+  padding:12px;
+}
+.stat b{
+  display:block;
+  font-size:19px;
+  color:#14532d;
+  margin-top:4px;
+}
+
+/* Berichte */
+.reportbar{
+  height:10px;
+  background:#e8eee9;
+  border-radius:20px;
+  overflow:hidden;
+  margin:7px 0;
+}
+.reportbar span{
+  display:block;
+  height:100%;
+  background:#27834a;
+  border-radius:20px;
+}
+.tablewrap{overflow:auto}
+table{
+  width:100%;
+  border-collapse:collapse;
+  font-size:13px;
+  min-width:620px;
+}
+th,td{
+  text-align:left;
+  padding:9px;
+  border-bottom:1px solid #e6ece6;
+}
+th{background:#f2f6f2;position:sticky;top:0}
+.editbtn{padding:7px 10px;font-size:12px}
+.deletebtn{
+  padding:7px 10px;
+  font-size:12px;
+  background:#fff1f0;
+  color:#a12622;
+  border:1px solid #f0c9c7;
+}
+
+/* Verlauf und Synchronisierung */
+.history{max-height:420px;overflow:auto}
+.history .item{align-items:flex-start}
+.syncstate{
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  padding:5px 9px;
+  border-radius:20px;
+  background:#edf5ee;
+  color:#14532d;
+  font-size:12px;
+}
+
+/* Diagramme */
+.chartgrid{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:10px;
+}
+
+/* Mobile Darstellung */
+@media(max-width:600px){
+  .chartgrid{grid-template-columns:1fr}
+  .grid{grid-template-columns:1fr}
+  .balance{font-size:27px}
+}
+@media(max-width:650px){
+  .statgrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+
+/* Separater, ausklappbarer Verwaltungsbereich */
+.manage-toggle{width:100%;display:flex;justify-content:space-between;align-items:center;text-align:left;background:#f2f7f3;color:#124b2b;border:1px solid #dce9de}
+.manage-content{margin-top:16px;border-top:1px solid var(--line);padding-top:16px}
+.manage-content>section{padding:0;margin:0;border:0;box-shadow:none;border-radius:0}
+
+/* Modernes, luftiges Layout */
+:root{color-scheme:light;--green-900:#124b2b;--green-800:#176238;--ink:#18251d;--muted:#68766d;--line:#e2eae3}
+body{background:#f4f7f4;color:var(--ink);line-height:1.45}
+header{background:linear-gradient(135deg,#124b2b 0%,#1d6b3b 100%);padding:22px max(20px,calc((100% - 940px)/2));box-shadow:0 3px 14px #0e3c241c}
+header h1{font-size:25px;letter-spacing:-.45px}
+.account-dropdown{margin-top:14px}
+.account-toggle{min-height:42px;padding:10px 12px;border:1px solid #ffffff35;border-radius:11px;background:#ffffff0d;font-weight:650}
+.account-dropdown-content{margin-top:9px;padding:17px;border-radius:14px}
+main{display:block;max-width:940px;margin:22px auto 0;padding:0 20px 48px}
+.card{padding:22px;margin-bottom:18px;border:1px solid var(--line);border-radius:17px;box-shadow:0 5px 18px #183a2110}
+h2{font-size:19px;letter-spacing:-.2px;margin-bottom:16px}
+.muted{color:var(--muted);line-height:1.45}
+.row{gap:12px}
+button{min-height:42px;padding:10px 16px;border-radius:11px;transition:background .15s ease,transform .15s ease}
+button:active{transform:translateY(1px)}
+button.secondary{background:#edf4ee;color:var(--green-900);border:1px solid #dce9de}
+button.danger,.deletebtn{background:#fff2f0;color:#a52a20;border:1px solid #f1d2cf}
+input,select,textarea{min-height:44px;padding:11px 13px;border:1px solid #d3ded5;border-radius:11px}
+.balance{font-size:34px;letter-spacing:-1px}
+.tabs{gap:8px;padding:5px;margin:0 0 16px;border:1px solid var(--line);border-radius:14px;background:#eaf0eb}
+.tab{min-height:39px;padding:9px 14px;background:transparent;color:#36513d;box-shadow:none}
+.tab.active{background:var(--green-900);color:white}
+.stat{padding:15px;border-radius:14px;background:#f3f8f4;border-color:#e4eee5}
+.item{padding:15px 0;gap:14px;border-color:#e9eee9}
+.entry-main{min-width:0;flex:1}
+.entry-actions{display:flex;flex-direction:column;align-items:flex-end;gap:7px;flex-shrink:0}
+.editbtn,.deletebtn{min-height:34px;padding:6px 11px}
+.year-group{margin:0 0 13px;overflow:hidden;border:1px solid var(--line);border-radius:14px;background:#fff}
+.year-group>summary{display:flex;align-items:center;gap:12px;padding:15px 16px;cursor:pointer;list-style:none;background:#f7faf7;user-select:none}
+.year-group>summary::-webkit-details-marker{display:none}
+.year-title{font-size:16px;font-weight:750;color:var(--green-900)}
+.year-meta{margin-left:auto;color:var(--muted);font-size:12px;text-align:right}
+.year-chevron{font-size:19px;color:var(--green-800);transition:transform .15s ease}
+.year-group[open] .year-chevron{transform:rotate(180deg)}
+.year-entries{padding:0 16px 8px}
+.year-entries .item:first-child{border-top:1px solid var(--line)}
+@media(max-width:650px){
+ header{padding:18px}
+ main{margin-top:16px;padding:0 14px 34px}
+ .card{padding:17px;border-radius:15px;margin-bottom:14px}
+ .tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .tab{width:100%;padding:9px 7px;font-size:13px}
+ .balance{font-size:30px}
+ .year-group>summary{padding:13px 12px;gap:8px}
+ .year-meta{font-size:11px}
+ .year-entries{padding:0 11px 7px}
+ .entry-actions{gap:6px}
+ .entry-actions .editbtn,.entry-actions .deletebtn{font-size:11px;padding:6px 8px}
+}
+@media(max-width:420px){
+ .item{flex-direction:column}
+ .entry-actions{width:100%;flex-direction:row;align-items:center;justify-content:flex-end}
+ .entry-actions .amount{margin-right:auto}
+ .year-meta{max-width:46%;line-height:1.3}
+}
+
+
+/* Zwei gleichwertige Dropdowns im Kopfbereich */
+.header-tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:16px;align-items:start}
+.account-dropdown{margin-top:0;display:contents}
+.account-toggle,.manage-header-toggle{width:100%;min-height:48px;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 12px;border:1px solid #ffffff35;border-radius:11px;background:#ffffff0d;color:#fff;text-align:left;font-size:13px;font-weight:700}
+.manage-dropdown{min-width:0}
+.manage-header-toggle{height:100%}
+.account-dropdown-content,.manage-content{grid-column:1/-1;margin-top:0;padding:16px;background:#fff;color:#17231a;border-radius:14px;box-shadow:0 4px 14px #0002}
+.manage-content{border:0}
+.manage-content>section{padding:0;margin:0;border:0;box-shadow:none;border-radius:0}
+.header-greeting{margin:3px 0 0;color:#dceade;font-size:14px;font-weight:550;letter-spacing:.1px}
+@media(max-width:420px){
+ .header-tools{gap:7px}
+ .account-toggle,.manage-header-toggle{padding:9px 8px;font-size:12px;min-height:46px;height:46px}
+}
+/* Beide Dropdown-Pfeile identisch groß und exakt ausgerichtet */
+.account-toggle,.manage-header-toggle{height:48px;min-height:48px;box-sizing:border-box}
+#accountChevron,#manageChevron{display:inline-flex;align-items:center;justify-content:center;flex:0 0 20px;width:20px;height:20px;font-size:19px;line-height:1;font-weight:700}
+
+
+
+.report-switch{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 18px}
+.report-choice{width:100%;border:1px solid #d5e2d7}
+.report-choice.active{background:#14532d;color:#fff;border-color:#14532d}
+.trend-chart{width:100%;overflow-x:auto;background:#fbfdfb;border:1px solid #e0e9e1;border-radius:12px;padding:10px}
+.trend-chart svg{display:block;width:100%;min-width:320px;height:auto}
+.trend-legend{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:8px}
+.dashboard-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:12px 0}
+.dash-tile{background:#f5f8f5;border:1px solid #e1e9e2;border-radius:12px;padding:12px;min-width:0}
+.dash-value{font-size:21px;font-weight:750;color:#14532d;overflow-wrap:anywhere}
+.dash-label{font-size:12px;color:#66736a}
+.audit-details{margin-top:7px;background:#f6f8f6;border-radius:8px;padding:8px;font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere}
+.event-card{border:1px solid #e0e9e1;border-radius:11px;padding:12px;margin:9px 0}
+.scan-status{font-size:13px;color:#66736a;margin-top:7px;min-height:18px}
+@media(max-width:620px){.dashboard-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){.report-switch{gap:6px}.report-choice{padding:10px 6px;font-size:13px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <img class="brand-logo" src="./icons/icon-512.png?v=20261211" alt="KassenKompass Logo" width="56" height="56">
+
+    <div>
+      <h1>KassenKompass</h1>
+      <p id="welcomeGreeting" class="header-greeting"></p>
+    </div>
+  </div>
+
+  <div class="header-tools">
+    <div class="account-dropdown">
+      <button id="accountToggle" class="account-toggle" type="button" aria-expanded="false" aria-controls="accountDropdownContent">
+        <span id="headerConnectionStatus">Konto & Synchronisierung</span>
+        <span id="accountChevron">⌄</span>
+      </button>
+    </div>
+    <div id="manageDropdown" class="manage-dropdown hidden">
+      <button id="manageToggle" class="manage-header-toggle" type="button" aria-expanded="false" aria-controls="manageContent">
+        <span>Kassen verwalten</span><span id="manageChevron" aria-hidden="true">⌄</span>
+      </button>
+    </div>
+    <div id="accountDropdownContent" class="account-dropdown-content hidden">
+      <h3>Microsoft-Konto</h3>
+      <p id="accountEmail"></p>
+      <p id="headerLastSync">Noch nicht synchronisiert</p>
+      <button id="headerSyncBtn" type="button">Jetzt synchronisieren</button>
+      <button id="headerLogoutBtn" type="button">Abmelden</button>
+      <button id="headerLoginBtn" type="button" class="hidden">Mit Microsoft anmelden</button>
+    </div>
+    <div id="manageContent" class="manage-content hidden">
+      <section id="managePanel"><h2>Kassen verwalten</h2><div class="field"><label for="cashName">Neue Kasse</label><input id="cashName" placeholder="z. B. Jugendfeuerwehr Einhart"></div><button id="createCash">Kasse erstellen</button><div id="cashbooks" style="margin-top:12px"></div>
+<h2 style="margin-top:22px">Kategorien verwalten</h2>
+<p class="muted">Hier kannst du Vorschläge wie „Funkenfeuer“, „Ausflug“ oder „Verpflegung“ hinzufügen und wieder entfernen. Beim Buchen kannst du weiterhin jederzeit eine eigene Kategorie eintippen. Bereits gespeicherte Buchungen bleiben beim Entfernen einer Kategorie unverändert.</p>
+<div class="row"><div class="field" style="margin:0"><label for="newCategory">Neue Kategorie</label><input id="newCategory" placeholder="z. B. Funkenfeuer"></div><button id="addCategory" type="button">Kategorie hinzufügen</button></div>
+<div id="categoryManager" class="receipts" style="margin-top:12px"></div><h2 style="margin-top:22px">Papierkorb für Buchungen</h2><p class="muted">Gelöschte Buchungen können hier wiederhergestellt oder endgültig entfernt werden.</p><div id="entryTrash"></div><h2 style="margin-top:22px">Papierkorb</h2><p class="muted">Gelöschte Kassen können hier wiederhergestellt werden.</p><div id="trashbooks"></div><h2 style="margin-top:22px">Datensicherung & Wiederherstellung</h2><p class="muted">Vor jedem Speichern wird eine Sicherung der aktuellen JSON-Datei in OneDrive abgelegt.</p><div class="row"><button class="secondary" id="exportJsonBtn">JSON-Backup herunterladen</button><button class="secondary" id="refreshBackups">Sicherungen anzeigen</button><button class="secondary" id="restoreBackup" disabled>Ausgewählte Sicherung wiederherstellen</button></div><select id="backupSelect" style="width:100%;margin-top:9px"><option value="">Sicherungen laden …</option></select><p id="backupStatus" class="muted"></p></section>
+    </div>
+  </div>
+
+</header>
+<main>
+
+
+<section class="card" id="pwaPanel"><div class="row between"><div><h2 style="margin-bottom:4px">KassenKompass installieren</h2><p class="muted" style="margin:0">Zum Startbildschirm hinzufügen und wie eine App öffnen.</p></div><button id="installBtn" class="secondary hidden" type="button">App installieren</button></div><p id="installHelp" class="muted">Android: In Chrome auf ⋮ und „App installieren“ tippen. iPhone: In Safari „Teilen“ und „Zum Home-Bildschirm“ wählen.</p></section>
+<div id="offlineNotice" class="notice hidden" role="status"><strong>Du bist offline.</strong> Die App-Oberfläche kann angezeigt werden. Microsoft-Anmeldung und OneDrive-Synchronisierung benötigen Internet.</div>
+<div id="updateNotice" class="notice hidden" role="status"><strong>Eine neue Version ist verfügbar.</strong> <button id="reloadUpdateBtn" class="secondary" type="button">Jetzt aktualisieren</button></div>
+<section id="legacyAccountControls" class="hidden" aria-hidden="true">
+<h2>Microsoft-Konto</h2><p id="accountStatus" class="muted">Nicht angemeldet</p>
+<div class="row"><button id="loginBtn">Mit Microsoft anmelden</button><button id="syncBtn" class="secondary hidden">Synchronisieren</button><button id="logoutBtn" class="secondary hidden">Abmelden</button></div>
+<p id="status" class="muted" aria-live="polite"></p><div class="row"><span id="syncState" class="syncstate">● Noch nicht synchronisiert</span><span id="lastSync" class="muted"></span></div>
+</section>
+<div id="app" class="hidden">
+<section class="card">
+<div><div class="muted">Aktive Kasse</div><h2 id="activeName" style="margin:3px 0"></h2></div>
+<div class="muted">Aktueller Kassenstand</div><div class="balance" id="balance">0,00 €</div>
+<div class="row" style="gap:24px;margin-top:10px"><div><div class="muted">Einnahmen</div><b id="income">0,00 €</b></div><div><div class="muted">Ausgaben</div><b id="expense">0,00 €</b></div><div><div class="muted">Offene Erstattungen</div><b id="openTotal">0,00 €</b></div></div>
+</section>
+<div class="tabs"><button class="tab active" data-tab="dashboard">Dashboard</button><button class="tab" data-tab="list">Buchungen</button><button class="tab" data-tab="new">Neue Buchung</button><button class="tab" data-tab="refunds">Erstattungen</button><button class="tab" data-tab="people">Personen</button><button class="tab" data-tab="reports">Auswertungen</button><button class="tab" data-tab="events">Veranstaltungen</button><button class="tab" data-tab="history">Änderungsverlauf</button></div>
+<section id="panel-dashboard" class="card"><h2>Dashboard</h2><p class="muted">Die wichtigsten Zahlen und aktuellen Aktivitäten deiner Kasse.</p><div id="dashboardContent"></div></section>
+<section id="panel-list" class="card"><h2>Buchungen</h2><div id="entries"></div></section>
+<section id="panel-new" class="card hidden">
+<h2 id="entryFormTitle">Neue Buchung</h2>
+<form id="entryForm">
+<div class="grid"><div class="field"><label for="kind">Buchungsart</label><select id="kind"><option value="expense">Ausgabe</option><option value="income">Einnahme</option></select></div><div class="field"><label for="date">Datum</label><input id="date" type="date" required></div></div>
+<div class="grid"><div class="field"><label for="amount">Betrag (€)</label><input id="amount" type="number" min="0.01" step="0.01" required></div><div class="field"><label for="category">Kategorie</label><input id="category" list="categoryList" placeholder="Kategorie auswählen oder eigene eingeben" autocomplete="off"><datalist id="categoryList"></datalist></div></div>
+<div class="field"><label for="description">Beschreibung</label><input id="description" required></div><div class="field"><label for="entryEvent">Veranstaltung (optional)</label><select id="entryEvent"><option value="">Keine Veranstaltung</option></select></div>
+<div id="payerFields"><div class="field"><label for="payer">Bezahlt von</label><input id="payer" list="peopleList"><datalist id="peopleList"></datalist></div><div class="field"><label for="reimburse">Erstattung nötig?</label><select id="reimburse"><option value="yes">Ja – offen</option><option value="no">Nein</option></select></div></div>
+<div class="field"><label for="note">Notiz (optional)</label><textarea id="note" rows="2"></textarea></div>
+<div class="field"><label>Belege anhängen</label><div class="row"><button type="button" class="secondary" id="scanCameraBtn">📷 Beleg scannen</button><button type="button" class="secondary" id="scanGalleryBtn">🖼️ Foto aus Galerie</button><button type="button" class="secondary" id="fileBtn">Datei / PDF anhängen</button></div><input id="scanInput" type="file" accept="image/*" capture="environment" class="hidden"><input id="galleryScanInput" type="file" accept="image/*" class="hidden"><input id="cameraInput" type="file" accept="image/*" capture="environment" class="hidden"><input id="attachments" type="file" accept="image/*,application/pdf,.pdf" multiple class="hidden"><p class="muted">Der Scanner liest Händler, Datum und Betrag aus dem Foto. Du kontrollierst alle Angaben vor dem Speichern. Das Originalfoto wird als Beleg angehängt.</p><div id="scanStatus" class="scan-status" aria-live="polite"></div><div id="selectedFiles" class="muted"></div></div>
+<div class="row"><button id="saveBtn" type="submit">Buchung speichern</button><button id="cancelEditBtn" type="button" class="secondary hidden">Bearbeitung abbrechen</button></div>
+</form></section>
+<section id="panel-refunds" class="card hidden"><h2>Offene Erstattungen</h2><div id="refunds"></div></section>
+<section id="panel-people" class="card hidden"><h2>Auslagen je Person</h2><div id="people"></div></section>
+<section id="panel-events" class="card hidden"><h2>Veranstaltungen</h2><p class="muted">Ordne Einnahmen und Ausgaben einer Veranstaltung zu und behalte deren Kosten separat im Blick.</p><form id="eventForm"><div class="grid"><div class="field"><label for="eventName">Veranstaltungsname</label><input id="eventName" placeholder="z. B. Zeltlager 2027" required></div><div class="field"><label for="eventDate">Datum</label><input id="eventDate" type="date"></div></div><div class="grid"><div class="field"><label for="eventBudget">Budget (€; optional)</label><input id="eventBudget" type="number" min="0" step="0.01" placeholder="z. B. 800"></div><div class="field"><label for="eventNote">Notiz (optional)</label><input id="eventNote" placeholder="z. B. Teilnehmerverpflegung"></div></div><button id="eventSaveBtn" type="submit">Veranstaltung erstellen</button><button id="eventCancelBtn" type="button" class="secondary hidden">Abbrechen</button></form><div id="eventsList" style="margin-top:16px"></div></section>
+<section id="panel-history" class="card hidden"><h2>Änderungsverlauf</h2><p class="muted">Änderungen werden mit Benutzer, Zeitpunkt und – bei Buchungen und Veranstaltungen – Vorher-/Nachher-Werten protokolliert. Die letzten 500 Einträge bleiben in der JSON-Datei gespeichert.</p><div id="historyList" class="history"></div></section>
+<section id="panel-reports" class="card hidden">
+<h2>Auswertungen</h2>
+<div class="report-switch" role="tablist" aria-label="Auswertungsansicht">
+<button type="button" class="secondary report-choice active" data-report-view="annual">Jahresauswertung</button>
+<button type="button" class="secondary report-choice" data-report-view="trend">Kassenstand-Trend</button>
+</div>
+<div id="reportAnnualView">
+<h3>Jahresauswertung</h3><div id="yearDashboard"></div><h3 style="margin-top:22px">Alle Buchungen im Jahr</h3><div id="yearEntries"></div>
+</div>
+<div id="reportTrendView" class="hidden">
+<h3>Entwicklung des Kassenstands</h3>
+<p class="muted">Der Verlauf berücksichtigt automatisch alle datierten Einnahmen und Ausgaben der aktiven Kasse – vom Monat der ältesten Buchung bis heute.</p>
+<div id="balanceTrendChart" class="trend-chart"></div>
+</div>
+<h3 style="margin-top:22px">Excel-Auswertungen speichern</h3><p class="muted">Nach Jahresende wird der Jahresabschluss beim nächsten Öffnen der App automatisch in OneDrive unter Jahr/Jahr.xlsx abgelegt und bei späteren Änderungen aktualisiert.</p>
+<p class="muted">Erstellt eine Excel-Datei (.xlsx) mit Buchungen, Summen, Kategorien und Erstattungen für den ausgewählten Zeitraum. Die Datei wird auf dein Gerät heruntergeladen.</p>
+<div class="grid">
+<div class="field"><label for="reportMonth">Monat auswählen</label><input id="reportMonth" type="month"></div>
+<div class="field"><label for="reportYear">Jahr auswählen</label><select id="reportYear"></select></div>
+</div>
+<div class="row"><button id="monthExcel">Monatliche Excel-Datei speichern</button><button id="yearExcel" class="secondary">Jährliche Excel-Datei speichern</button></div>
+<p id="reportStatus" class="muted"></p>
+</section>
+
+</div>
+</main>
+<div id="receiptModal" class="hidden" role="dialog" aria-modal="true" aria-label="Beleg anzeigen"><div class="modalbox"><div class="modalhead"><b id="receiptTitle">Beleg</b><button type="button" class="secondary" id="closeReceipt">Schließen</button></div><div id="receiptLoading" class="muted">Beleg wird geladen …</div><img id="receiptPreview" class="hidden" alt="Belegvorschau"><iframe id="receiptPdf" class="hidden" title="PDF-Beleg" style="width:100%;height:75vh;border:0"></iframe><p id="receiptError" class="muted"></p></div></div>
+<script>
+"use strict";
+const CLIENT_ID="2216f9f1-ec66-4c5a-91c8-495376dce574";
+const SHARE_ID="u!aHR0cHM6Ly8xZHJ2Lm1zL2YvYy8wODVBQjg5MEM5MEFDRjkzL0FpTW1kaWFNNjNWSHI4blJfV1dJdnpNP2U9bWlZdTJu";
+const SCOPES=["Files.ReadWrite"],GRAPH="https://graph.microsoft.com/v1.0";
+const msalApp=new msal.PublicClientApplication({auth:{clientId:CLIENT_ID,authority:"https://login.microsoftonline.com/consumers/",redirectUri:window.location.origin + window.location.pathname},cache:{cacheLocation:"sessionStorage"}});
+msalApp.handleRedirectPromise().then(async (result) => {
+  if (result) {
+    account = result.account;
+    msalApp.setActiveAccount(account);
+    $("pwaPanel").classList.add("hidden");
+
+    $("accountStatus").textContent = "Angemeldet als: " + account.username;
+    $("loginBtn").classList.add("hidden");
+    $("logoutBtn").classList.remove("hidden");
+    $("syncBtn").classList.remove("hidden");
+
+    await initializeStorage();
+    $("app").classList.remove("hidden");
+    $("date").value = new Date().toISOString().slice(0,10);
+    say("OneDrive verbunden.");
+  }
+}).catch(error => {
+  say(error.message || String(error));
+});
+let account=null,driveId=null,rootFolderId=null,dataFile=null,editingEntryId=null,yearFolderCache={},state={cashbooks:[],trash:[],entryTrash:[],events:[],active:null,auditLog:[]},saving=false,receiptObjectUrl=null,lastLoadedETag=null,backupFolderId=null,cacheKey=null;
+const $=id=>document.getElementById(id),euro=n=>Number(n||0).toLocaleString("de-DE",{style:"currency",currency:"EUR"});
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function say(s){$("status").textContent=s}
+function active(){return state.cashbooks.find(c=>c.id===state.active)}
+function sums(entries){let income=entries.filter(x=>x.kind==="income").reduce((s,x)=>s+Number(x.amount),0),expense=entries.filter(x=>x.kind==="expense").reduce((s,x)=>s+Number(x.amount),0),open=entries.filter(x=>x.kind==="expense"&&x.reimburse&&!x.refunded).reduce((s,x)=>s+Number(x.amount),0);return{income,expense,open,balance:income-expense}}
+function normalize(d){if(!d||!Array.isArray(d.cashbooks))throw Error("Die Kassendatei ist ungültig.");if(!Array.isArray(d.trash))d.trash=[];if(!Array.isArray(d.entryTrash))d.entryTrash=[];if(!Array.isArray(d.auditLog))d.auditLog=[];if(!Array.isArray(d.events))d.events=[];if(!Array.isArray(d.categories))d.categories=["Veranstaltung", "Funkenfeuer", "Ausflug", "Verpflegung", "Getränke", "Material", "Kleidung", "Beiträge", "Sonstiges"];d.cashbooks.forEach(c=>{if(!Array.isArray(c.entries))c.entries=[]});d.trash.forEach(c=>{if(!Array.isArray(c.entries))c.entries=[]});if(!d.cashbooks.some(c=>c.id===d.active))d.active=d.cashbooks[0]?.id||null;return d}
+async function token(){try{return(await msalApp.acquireTokenSilent({scopes:SCOPES,account})).accessToken}catch(e){if(e instanceof msal.InteractionRequiredAuthError){return(await msalApp.acquireTokenPopup({scopes:SCOPES,account})).accessToken}throw e}}
+async function graph(path,options={}){let t=await token(),r=await fetch(GRAPH+path,{...options,headers:{Authorization:"Bearer "+t,...(options.headers||{})}});if(!r.ok)throw Error("Microsoft Graph "+r.status+": "+(await r.text()).slice(0,300));return r}
+function readLocalCache(){
+ try{const raw=cacheKey&&localStorage.getItem(cacheKey);return raw?JSON.parse(raw):null}catch(_){return null}
+}
+function writeLocalCache(){
+ try{if(!cacheKey||!driveId||!rootFolderId)return;localStorage.setItem(cacheKey,JSON.stringify({driveId,rootFolderId,dataFileId:dataFile?.id||null,lastLoadedETag,backupFolderId,state,savedAt:new Date().toISOString()}))}catch(e){console.warn("Lokaler Cache konnte nicht gespeichert werden:",e)}
+}
+async function initializeStorage(){
+ setSyncState("Synchronisierung läuft …",true);
+ cacheKey="kassenkompass-cache-v1:"+String(account?.username||"default").toLowerCase();
+ const cached=readLocalCache();let cloudChanged=false,usedCache=false;
+ if(cached?.driveId&&cached?.rootFolderId&&cached?.state){
+  driveId=cached.driveId;rootFolderId=cached.rootFolderId;dataFile=cached.dataFileId?{id:cached.dataFileId}:null;lastLoadedETag=cached.lastLoadedETag||null;backupFolderId=cached.backupFolderId||null;state=normalize(cached.state);usedCache=true;render();$("app").classList.remove("hidden");
+ }
+ if(!usedCache){
+  const shared=await(await graph("/shares/"+SHARE_ID+"/driveItem")).json();
+  const item=shared.remoteItem||shared,ref=item.parentReference||shared.parentReference;
+  driveId=ref?.driveId;rootFolderId=item.id;
+  if(!driveId||!rootFolderId)throw Error("Der freigegebene OneDrive-Ordner konnte nicht aufgelöst werden.");
+  const children=await(await graph("/drives/"+driveId+"/items/"+rootFolderId+"/children?$select=id,name,file,folder,webUrl,eTag")).json();
+  const found=children.value.find(x=>x.name==="KassenKompass.json"&&x.file)||null;dataFile=found;
+  if(dataFile){const meta=await(await graph("/drives/"+driveId+"/items/"+dataFile.id+"?$select=id,name,eTag")).json();lastLoadedETag=meta.eTag||dataFile.eTag||null;state=normalize(await(await graph("/drives/"+driveId+"/items/"+dataFile.id+"/content")).json());cloudChanged=true}
+  else{state={cashbooks:[{id:crypto.randomUUID(),name:"Jugendfeuerwehr Einhart",entries:[]}],trash:[],entryTrash:[],events:[],active:null,auditLog:[]};state.active=state.cashbooks[0].id;await saveCloud({skipBackup:true,action:"KassenKompass eingerichtet"});cloudChanged=false}
+ }else if(dataFile){
+  const meta=await(await graph("/drives/"+driveId+"/items/"+dataFile.id+"?$select=id,name,eTag")).json();
+  if(!lastLoadedETag||meta.eTag!==lastLoadedETag){state=normalize(await(await graph("/drives/"+driveId+"/items/"+dataFile.id+"/content")).json());lastLoadedETag=meta.eTag||null;cloudChanged=true}
+ }
+ if(!backupFolderId)await ensureBackupFolder();
+ if(cloudChanged){await organizeExistingReceipts();try{await archiveCompletedYears()}catch(err){say("Daten synchronisiert; Jahresabschluss konnte nicht aktualisiert werden: "+err.message)}}
+ render();showTab("dashboard");writeLocalCache();setSyncState("Mit OneDrive synchronisiert",false);$("lastSync").textContent="Zuletzt: "+new Date().toLocaleString("de-DE");$("manageDropdown").classList.remove("hidden");updateHeaderAccount();
+}
+function setSyncState(message,busy){const el=$("syncState");if(!el)return;el.textContent=(busy?"◌ ":"● ")+message;el.style.background=busy?"#fff7e6":"#edf5ee";el.style.color=busy?"#805400":"#14532d"}
+function auditSnapshot(value){if(!value)return null;const allowed=["id","kind","date","amount","category","description","payer","reimburse","refunded","note","eventId","name","budget","status"];const out={};allowed.forEach(k=>{if(value[k]!==undefined)out[k]=value[k]});return out}
+function audit(action,detail,before=null,after=null){state.auditLog??=[];state.auditLog.unshift({id:crypto.randomUUID(),at:new Date().toISOString(),user:account?.username||"Unbekannter Benutzer",action,detail,before:auditSnapshot(before),after:auditSnapshot(after)});state.auditLog=state.auditLog.slice(0,500)}
+async function ensureBackupFolder(){
+ const items=await(await graph("/drives/"+driveId+"/items/"+rootFolderId+"/children?$select=id,name,folder")).json();let folder=items.value.find(x=>x.name==="Backups"&&x.folder);
+ if(!folder)folder=await(await graph("/drives/"+driveId+"/items/"+rootFolderId+"/children",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:"Backups",folder:{}})})).json();backupFolderId=folder.id;
+}
+async function createCloudBackup(){
+ if(!dataFile)return; if(!backupFolderId)await ensureBackupFolder();
+ const current=await graph("/drives/"+driveId+"/items/"+dataFile.id+"/content"),blob=await current.blob();
+ const d=new Date(),stamp=d.getFullYear()+String(d.getMonth()+1).padStart(2,"0")+String(d.getDate()).padStart(2,"0")+"-"+String(d.getHours()).padStart(2,"0")+String(d.getMinutes()).padStart(2,"0")+String(d.getSeconds()).padStart(2,"0");
+ const name="KassenKompass-Backup-"+stamp+"-"+crypto.randomUUID().slice(0,8)+".json";const url="/drives/"+driveId+"/items/"+backupFolderId+":/"+encodeURIComponent(name)+":/content";
+ const r=await fetch(GRAPH+url,{method:"PUT",headers:{Authorization:"Bearer "+await token(),"Content-Type":"application/json"},body:blob});if(!r.ok)throw Error("Sicherung konnte nicht erstellt werden ("+r.status+").");
+}
+async function saveCloud(options={}){
+ if(saving)throw Error("Es wird gerade gespeichert. Bitte kurz warten.");saving=true;setSyncState("Speichern …",true);
+ try{
+  if(dataFile&&!options.skipConflictCheck){
+   const meta=await(await graph("/drives/"+driveId+"/items/"+dataFile.id+"?$select=id,name,eTag")).json();
+   if(lastLoadedETag&&meta.eTag!==lastLoadedETag)throw Error("SYNCHRONISIERUNGSKONFLIKT: Eine andere Person hat die Kasse zwischenzeitlich geändert. Deine Änderung wurde NICHT überschrieben. Bitte zuerst synchronisieren und die Änderung anschließend erneut durchführen.");
+  }
+  if(dataFile&&!options.skipBackup)await createCloudBackup();
+  const path=dataFile?"/drives/"+driveId+"/items/"+dataFile.id+"/content":"/drives/"+driveId+"/items/"+rootFolderId+":/KassenKompass.json:/content";
+  const headers={Authorization:"Bearer "+await token(),"Content-Type":"application/json"};if(dataFile&&lastLoadedETag&&!options.skipConflictCheck)headers["If-Match"]=lastLoadedETag;
+  let r=await fetch(GRAPH+path,{method:"PUT",headers,body:JSON.stringify(state,null,2)});
+  if(r.status===412)throw Error("SYNCHRONISIERUNGSKONFLIKT: Eine andere Person hat gerade gespeichert. Nichts wurde überschrieben. Bitte synchronisieren und erneut versuchen.");
+  if(!r.ok)throw Error("Speichern fehlgeschlagen ("+r.status+"): "+(await r.text()).slice(0,250));
+  dataFile=await r.json();const savedMeta=await(await graph("/drives/"+driveId+"/items/"+dataFile.id+"?$select=id,name,eTag")).json();lastLoadedETag=savedMeta.eTag||dataFile.eTag||null;writeLocalCache();setSyncState("Mit OneDrive synchronisiert",false);$("lastSync").textContent="Zuletzt: "+new Date().toLocaleString("de-DE");say("In OneDrive gespeichert.");
+ }catch(err){setSyncState("Nicht synchronisiert",false);if(String(err.message||err).includes("SYNCHRONISIERUNGSKONFLIKT")){try{downloadBlob(new Blob([JSON.stringify(state,null,2)],{type:"application/json"}),"KassenKompass-Konflikt-Backup.json");say(err.message+" Deine nicht gespeicherten Änderungen wurden zusätzlich als JSON-Datei heruntergeladen.")}catch(_){}}throw err}finally{saving=false}
+}
+async function loadBackups(){
+ try{if(!backupFolderId)await ensureBackupFolder();const data=await(await graph("/drives/"+driveId+"/items/"+backupFolderId+"/children?$select=id,name,file,lastModifiedDateTime&$top=100")).json();const list=(data.value||[]).filter(x=>x.file&&x.name.endsWith(".json")).sort((a,b)=>String(b.name).localeCompare(String(a.name)));$("backupSelect").innerHTML=list.length?list.map(x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`).join(""):'<option value="">Keine Sicherungen vorhanden</option>';$("restoreBackup").disabled=!list.length;$("backupStatus").textContent=list.length+" Sicherung(en) gefunden.";
+ }catch(e){$("backupStatus").textContent=e.message}
+}
+async function restoreSelectedBackup(){
+ const id=$("backupSelect").value;if(!id)return;if(!confirm("Diese Sicherung wiederherstellen? Der aktuelle Stand wird vorher ebenfalls gesichert."))return;
+ try{const backup=normalize(await(await graph("/drives/"+driveId+"/items/"+id+"/content")).json());const current=state;state=backup;audit("Wiederherstellung", "Sicherung "+$("backupSelect").selectedOptions[0].text+" wiederhergestellt");try{await saveCloud()}catch(e){state=current;throw e}render();$("backupStatus").textContent="Sicherung wurde wiederhergestellt.";say("Wiederherstellung abgeschlossen.");
+ }catch(e){$("backupStatus").textContent=e.message}
+}
+async function showReceipt(id,name,mimeType){
+ const modal=$("receiptModal"),img=$("receiptPreview"),pdf=$("receiptPdf"),loading=$("receiptLoading"),err=$("receiptError");
+ if(receiptObjectUrl){URL.revokeObjectURL(receiptObjectUrl);receiptObjectUrl=null;}
+ $("receiptTitle").textContent=name||"Beleg";img.classList.add("hidden");pdf.classList.add("hidden");err.textContent="";loading.classList.remove("hidden");modal.classList.remove("hidden");
+ try{
+  const response=await graph("/drives/"+driveId+"/items/"+encodeURIComponent(id)+"/content");
+  const blob=await response.blob();receiptObjectUrl=URL.createObjectURL(blob);loading.classList.add("hidden");
+  const type=mimeType||blob.type||"";
+  if(type.startsWith("image/")||blob.type.startsWith("image/")){img.src=receiptObjectUrl;img.classList.remove("hidden");}
+  else if(type==="application/pdf"||blob.type==="application/pdf"){pdf.src=receiptObjectUrl;pdf.classList.remove("hidden");}
+  else{err.textContent="Für diesen Dateityp gibt es keine Vorschau. Der Beleg ist aber in OneDrive gespeichert.";}
+ }catch(error){loading.classList.add("hidden");err.textContent="Beleg konnte nicht geladen werden: "+(error.message||String(error));}
+}
+function closeReceipt(){ $("receiptModal").classList.add("hidden");$("receiptPreview").removeAttribute("src");$("receiptPdf").removeAttribute("src");if(receiptObjectUrl){URL.revokeObjectURL(receiptObjectUrl);receiptObjectUrl=null;} }
+$("closeReceipt").addEventListener("click",closeReceipt);
+$("receiptModal").addEventListener("click",ev=>{if(ev.target===$("receiptModal"))closeReceipt()});
+document.addEventListener("click",ev=>{const b=ev.target.closest("[data-receipt-id]");if(b)showReceipt(b.dataset.receiptId,b.dataset.receiptName,b.dataset.receiptType)});
+async function getYearFolder(year){
+ const key=String(year||new Date().getFullYear());if(yearFolderCache[key])return yearFolderCache[key];
+ const rootChildren=await(await graph("/drives/"+driveId+"/items/"+rootFolderId+"/children?$select=id,name,folder")).json();
+ let yearFolder=rootChildren.value.find(x=>x.name===key&&x.folder);
+ if(!yearFolder)yearFolder=await(await graph("/drives/"+driveId+"/items/"+rootFolderId+"/children",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:key,folder:{}})})).json();
+ const yearChildren=await(await graph("/drives/"+driveId+"/items/"+yearFolder.id+"/children?$select=id,name,folder")).json();
+ let receipts=yearChildren.value.find(x=>x.name==="Belege"&&x.folder);
+ if(!receipts)receipts=await(await graph("/drives/"+driveId+"/items/"+yearFolder.id+"/children",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:"Belege",folder:{}})})).json();
+ yearFolderCache[key]={yearId:yearFolder.id,receiptsId:receipts.id};return yearFolderCache[key];
+}
+async function uploadReceipt(file,year){
+ const folders=await getYearFolder(year),children=await(await graph("/drives/"+driveId+"/items/"+folders.receiptsId+"/children?$select=id,name,file")).json();
+ const used=children.value.map(x=>x.name),rx=new RegExp("^Beleg (\\d+) "+String(year)+"(?:\\.[^.]+)?$","i");let max=0;used.forEach(n=>{let m=n.match(rx);if(m)max=Math.max(max,Number(m[1]))});
+ const ext=(file.name.match(/\.[^.]+$/)||[""])[0].toLowerCase(),name="Beleg "+(max+1)+" "+year+ext;
+ const path="/drives/"+driveId+"/items/"+folders.receiptsId+":/"+encodeURIComponent(name)+":/content";
+ let r=await fetch(GRAPH+path,{method:"PUT",headers:{Authorization:"Bearer "+await token(),"Content-Type":file.type||"application/octet-stream"},body:file});
+ if(!r.ok)throw Error("Beleg-Upload fehlgeschlagen ("+r.status+"): "+(await r.text()).slice(0,250));
+ let item=await r.json();return{id:item.id,name:"Beleg "+(max+1),fileName:item.name,mimeType:file.type,size:file.size,webUrl:item.webUrl,organizedYear:String(year),organizedPathVersion:2};
+}
+async function organizeExistingReceipts(){
+ let changed=false;const all=[...state.cashbooks,...state.trash];
+ for(const book of all)for(const entry of book.entries||[])for(const receipt of entry.receipts||[]){
+  const year=String((entry.date||"").slice(0,4)||new Date().getFullYear());
+  if(!receipt.id||(receipt.organizedYear===year&&receipt.organizedPathVersion===2))continue;
+  const folders=await getYearFolder(year);
+  const label="Beleg "+((entry.receipts||[]).indexOf(receipt)+1),oldName=receipt.fileName||receipt.name||"Beleg";
+  const ext=(oldName.match(/\.[^.]+$/)||[""])[0].toLowerCase(),newName=label+" "+year+ext;
+  await graph("/drives/"+driveId+"/items/"+encodeURIComponent(receipt.id),{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({parentReference:{id:folders.receiptsId},name:newName})});
+  receipt.organizedYear=year;receipt.organizedPathVersion=2;receipt.name=label;receipt.fileName=newName;changed=true;
+ }
+ if(changed)await saveCloud();
+}
+
+function renderCategories(){
+ const cats=Array.isArray(state.categories)?state.categories:[];
+ $("categoryList").innerHTML=cats.map(x=>`<option value="${esc(x)}"></option>`).join("");
+ $("categoryManager").innerHTML=cats.length?cats.map((x,i)=>`<span class="pill" style="display:inline-flex;align-items:center;gap:7px;padding:7px 10px">${esc(x)} <button type="button" class="deletebtn" data-remove-category="${i}" style="padding:3px 7px">×</button></span>`).join(""):'<span class="muted">Noch keine Vorschlagskategorien angelegt.</span>';
+}
+function renderDashboard(){
+ const c=active(),entries=c?.entries||[],tot=sums(entries),month=(new Date().getFullYear()+"-"+String(new Date().getMonth()+1).padStart(2,"0")),monthEntries=entries.filter(e=>String(e.date||"").slice(0,7)===month),monthTotals=sums(monthEntries),recent=[...entries].sort((a,b)=>String(b.date||"").localeCompare(String(a.date||""))).slice(0,5),events=(state.events||[]).filter(e=>e.status!=="archived");
+ const recentHtml=recent.length?recent.map(e=>`<div class="item"><div><b>${esc(e.description||"Ohne Beschreibung")}</b><div class="muted">${esc(e.date||"")} · ${esc(e.category||"Ohne Kategorie")}${e.eventId?" · "+esc(state.events.find(v=>v.id===e.eventId)?.name||"Veranstaltung"):""}</div></div><b class="amount ${e.kind==="income"?"positive":"negative"}">${e.kind==="income"?"+":"−"} ${euro(e.amount)}</b></div>`).join(""):'<p class="muted">Noch keine Buchungen vorhanden.</p>';
+ const eventHtml=events.length?events.slice(0,4).map(ev=>{const linked=entries.filter(x=>x.eventId===ev.id),t=sums(linked),budget=Number(ev.budget||0),pct=budget>0?Math.min(100,Math.max(0,t.expense/budget*100)):0;return `<div class="item"><div><b>${esc(ev.name)}</b><div class="muted">${esc(ev.date||"Ohne Datum")} · ${linked.length} Buchung(en) · Ausgaben ${euro(t.expense)}</div>${budget>0?`<div class="muted">Budget: ${euro(budget)} · ${pct.toFixed(0)} % ausgeschöpft</div>`:""}</div><b>${euro(t.balance)}</b></div>`}).join(""):'<p class="muted">Noch keine Veranstaltungen angelegt.</p>';
+ $("dashboardContent").innerHTML=`<div class="dashboard-grid"><div class="dash-tile"><div class="dash-label">Kassenstand</div><div class="dash-value">${euro(tot.balance)}</div></div><div class="dash-tile"><div class="dash-label">Einnahmen diesen Monat</div><div class="dash-value">${euro(monthTotals.income)}</div></div><div class="dash-tile"><div class="dash-label">Ausgaben diesen Monat</div><div class="dash-value">${euro(monthTotals.expense)}</div></div><div class="dash-tile"><div class="dash-label">Offene Erstattungen</div><div class="dash-value">${euro(tot.open)}</div></div></div><div class="grid"><div><h3>Letzte Buchungen</h3>${recentHtml}</div><div><h3>Aktuelle Veranstaltungen</h3>${eventHtml}</div></div><div class="row" style="margin-top:12px"><button type="button" onclick="showTab('new')">+ Neue Buchung</button><button type="button" class="secondary" onclick="showTab('events')">Veranstaltungen verwalten</button></div>`;
+}
+function renderEvents(){
+ const c=active(),entries=c?.entries||[];
+ $("entryEvent").innerHTML='<option value="">Keine Veranstaltung</option>'+(state.events||[]).filter(e=>e.status!=="archived").map(e=>`<option value="${esc(e.id)}">${esc(e.name)}</option>`).join("");
+ const list=(state.events||[]).map(ev=>{const linked=entries.filter(x=>x.eventId===ev.id),t=sums(linked),budget=Number(ev.budget||0),pct=budget>0?Math.min(100,Math.max(0,t.expense/budget*100)):0;return `<div class="event-card"><div class="row between"><div><b>${esc(ev.name)}</b><div class="muted">${esc(ev.date||"Ohne Datum")} · ${ev.status==="archived"?"Archiviert":"Aktiv"}</div></div><b>${euro(t.balance)}</b></div><div class="grid" style="margin-top:8px"><div class="dash-tile"><div class="dash-label">Einnahmen</div><b>${euro(t.income)}</b></div><div class="dash-tile"><div class="dash-label">Ausgaben</div><b>${euro(t.expense)}</b></div></div>${budget>0?`<p class="muted">Budget ${euro(budget)} · ${pct.toFixed(0)} % verbraucht</p><div style="height:8px;background:#e8eee9;border-radius:9px;overflow:hidden"><div style="height:100%;width:${pct}%;background:${pct>=100?"#b42318":"#166534"}"></div></div>`:""}<p class="muted">${linked.length} zugeordnete Buchung(en)${ev.note?" · "+esc(ev.note):""}</p><div class="row" style="margin-top:8px"><button type="button" class="secondary" data-event-edit="${esc(ev.id)}">Bearbeiten</button>${ev.status==="archived"?`<button type="button" class="secondary" data-event-unarchive="${esc(ev.id)}">Reaktivieren</button>`:`<button type="button" class="secondary" data-event-archive="${esc(ev.id)}">Archivieren</button>`}</div></div>`}).join("");
+ $("eventsList").innerHTML=list||'<p class="muted">Noch keine Veranstaltungen angelegt.</p>';
+}
+function render(){
+ renderCategories();
+ renderDashboard();renderEvents();
+ let c=active(),t=sums(c?.entries||[]);$("activeName").textContent=c?.name||"Keine Kasse";$("balance").textContent=euro(t.balance);$("income").textContent=euro(t.income);$("expense").textContent=euro(t.expense);$("openTotal").textContent=euro(t.open);
+ const allEntries=c?[...c.entries]:[];
+ const entriesByYear={};
+ allEntries.forEach(e=>{
+   const y=String(e.date||"").slice(0,4);
+   const year=/^\d{4}$/.test(y)?y:"Ohne Jahr";
+   (entriesByYear[year] ||= []).push(e);
+ });
+ const years=Object.keys(entriesByYear).sort((a,b)=>{
+   if(a==="Ohne Jahr")return 1;
+   if(b==="Ohne Jahr")return -1;
+   return Number(b)-Number(a);
+ });
+ const currentYear=String(new Date().getFullYear());
+ const entryMarkup=e=>`<div class="item"><div class="entry-main"><b>${esc(e.description)}</b><div class="muted">${esc(e.date)} · ${esc(e.category||"Ohne Kategorie")}${e.payer?" · "+esc(e.payer):""}${e.eventId?" · "+esc(state.events.find(v=>v.id===e.eventId)?.name||"Veranstaltung"):""}</div>${e.reimburse?`<span class="pill ${e.refunded?"":"open"}">${e.refunded?"Erstattet":"Erstattung offen"}</span>`:""}${(e.receipts||[]).length?`<div class="receipts">${e.receipts.map((r,i)=>r.id?`<button type="button" class="receipt" data-receipt-id="${esc(r.id)}" data-receipt-name="${esc("Beleg "+(i+1))}" data-receipt-type="${esc(r.mimeType||"")}">Beleg ${i+1} ansehen</button>`:r.webUrl?`<a class="receipt" href="${esc(r.webUrl)}" target="_blank" rel="noopener">Beleg ${i+1} in OneDrive öffnen</a>`:`<span class="pill">${esc(r.name)}</span>`).join("")}</div>`:""}</div><div class="entry-actions"><b class="amount ${e.kind==="income"?"positive":"negative"}">${e.kind==="income"?"+":"−"} ${euro(e.amount)}</b><button type="button" class="secondary editbtn" data-edit-entry="${esc(e.id)}">Bearbeiten</button><button type="button" class="deletebtn" data-delete-entry="${esc(e.id)}">Löschen</button></div></div>`;
+ $("entries").innerHTML=years.length?years.map(year=>{
+   const yearEntries=entriesByYear[year].sort((a,b)=>String(b.date||"").localeCompare(String(a.date||"")));
+   const totals=sums(yearEntries);
+   return `<details class="year-group" ${year===currentYear?"open":""}><summary><span class="year-title">${esc(year)}</span><span class="year-meta">${yearEntries.length} Buchung(en) · ${euro(totals.balance)} Saldo</span><span class="year-chevron">⌄</span></summary><div class="year-entries">${yearEntries.map(entryMarkup).join("")}</div></details>`;
+ }).join(""):'<p class="muted">Noch keine Buchungen.</p>';
+ let open=c?c.entries.filter(e=>e.kind==="expense"&&e.reimburse&&!e.refunded):[];
+ $("refunds").innerHTML=open.length?open.map(e=>`<div class="item"><div><b>${esc(e.payer||"Unbekannt")}</b><div class="muted">${esc(e.description)} · ${esc(e.date)}</div></div><div><b>${euro(e.amount)}</b><br><button class="secondary" onclick="markRefunded('${e.id}')">Als erstattet markieren</button></div></div>`).join(""):'<p class="muted">Keine offenen Erstattungen.</p>';
+ let people={};if(c)c.entries.filter(e=>e.kind==="expense"&&e.payer).forEach(e=>{people[e.payer]??={sum:0,open:0};people[e.payer].sum+=Number(e.amount);if(e.reimburse&&!e.refunded)people[e.payer].open+=Number(e.amount)});
+ $("people").innerHTML=Object.entries(people).map(([n,v])=>`<div class="item"><b>${esc(n)}</b><span>${euro(v.sum)} gesamt · ${euro(v.open)} offen</span></div>`).join("")||'<p class="muted">Noch keine Personenauslagen.</p>';
+ $("peopleList").innerHTML=Object.keys(people).map(n=>`<option value="${esc(n)}">`).join("");
+ $("cashbooks").innerHTML=state.cashbooks.map(b=>`<div class="item"><b>${esc(b.name)}</b><div class="row"><button class="secondary" onclick="switchCash('${b.id}')">Öffnen</button><button class="danger" onclick="deleteCash('${b.id}')">In Papierkorb</button></div></div>`).join("")||'<p class="muted">Noch keine aktiven Kassen.</p>';
+ $("trashbooks").innerHTML=state.trash.map(b=>`<div class="item"><div><b>${esc(b.name)}</b><div class="muted">Gelöscht: ${esc(b.deletedAt||"unbekannt")} · ${b.entries.length} Buchungen</div></div><div class="row"><button class="secondary" onclick="restoreCash('${b.id}')">Wiederherstellen</button><button class="danger" onclick="purgeCash('${b.id}')">Endgültig entfernen</button></div></div>`).join("")||'<p class="muted">Der Papierkorb ist leer.</p>';
+ const trashedEntries=Array.isArray(state.entryTrash)?state.entryTrash:[];
+ $("entryTrash").innerHTML=trashedEntries.length?trashedEntries.map(e=>`<div class="item"><div class="entry-main"><b>${esc(e.description||"Ohne Beschreibung")}</b><div class="muted">${e.kind==="income"?"Einnahme":"Ausgabe"} · ${esc(e.date||"Ohne Datum")} · ${esc(e.cashbookName||"Unbekannte Kasse")}</div><div class="muted">${euro(e.amount)} · Gelöscht: ${esc(e.deletedAt||"unbekannt")}</div></div><div class="entry-actions"><button type="button" class="secondary" data-restore-entry="${esc(e.id)}">Wiederherstellen</button><button type="button" class="danger" data-purge-entry="${esc(e.id)}">Endgültig löschen</button></div></div>`).join(""):'<p class="muted">Keine gelöschten Buchungen vorhanden.</p>';
+ $("historyList").innerHTML=(state.auditLog||[]).length?state.auditLog.map(a=>`<div class="item"><div><b>${esc(a.action)}</b><div class="muted">${esc(a.detail||"")}</div><div class="muted">${esc(a.user||"Unbekannt")} · ${new Date(a.at).toLocaleString("de-DE")}</div>${a.before||a.after?`<details class="audit-details"><summary>Änderungsdetails anzeigen</summary>${a.before?"Vorher: "+esc(JSON.stringify(a.before,null,2))+"\n":""}${a.after?"Nachher: "+esc(JSON.stringify(a.after,null,2)):""}</details>`:""}</div></div>`).join(""):'<p class="muted">Noch keine Änderungen protokolliert.</p>';
+ renderYearReport();
+ if(!$('reportTrendView')?.classList.contains('hidden'))renderBalanceTrend();
+}
+function editEntry(id){
+ const c=active(),e=c?.entries.find(x=>x.id===id);if(!e)return;editingEntryId=id;
+ $("kind").value=e.kind;$("date").value=e.date||"";$("amount").value=e.amount;$("category").value=e.category||"";$("description").value=e.description||"";$("payer").value=e.payer||"";$("reimburse").value=e.reimburse?"yes":"no";$("note").value=e.note||"";$("entryEvent").value=e.eventId||"";$("attachments").value="";$("cameraInput").value="";
+ $("selectedFiles").textContent=(e.receipts||[]).length?"Bereits vorhandene Belege bleiben erhalten: "+e.receipts.map(r=>r.name).join(" · "):"Keine vorhandenen Belege";
+ $("entryFormTitle").textContent="Buchung bearbeiten";$("saveBtn").textContent="Änderungen speichern";$("cancelEditBtn").classList.remove("hidden");$("payerFields").classList.toggle("hidden",e.kind!=="expense");showTab("new");
+}
+function cancelEdit(){editingEntryId=null;$("entryForm").reset();$("date").value=new Date().toISOString().slice(0,10);$("entryFormTitle").textContent="Neue Buchung";$("saveBtn").textContent="Buchung speichern";$("cancelEditBtn").classList.add("hidden");$("selectedFiles").textContent="";$("scanStatus").textContent="";$("entryEvent").value="";$("payerFields").classList.remove("hidden")}
+$("cancelEditBtn").addEventListener("click",cancelEdit);
+document.addEventListener("click",ev=>{const b=ev.target.closest("[data-edit-entry]");if(b)editEntry(b.dataset.editEntry)});
+async function deleteEntry(id){
+ const c=active(),index=c?.entries.findIndex(x=>x.id===id)??-1;if(!c||index<0)return;const removed=c.entries[index];
+ if(!confirm('Buchung "'+removed.description+'" über '+euro(removed.amount)+' in den Papierkorb verschieben?'))return;
+ c.entries.splice(index,1);state.entryTrash.unshift({...removed,originalCashbookId:c.id,cashbookName:c.name,deletedAt:new Date().toLocaleString("de-DE")});audit("Buchung in Papierkorb verschoben",removed.description+" · "+euro(removed.amount),removed,null);
+ try{await saveCloud();render();say("Buchung in den Papierkorb verschoben.")}catch(err){state.entryTrash=state.entryTrash.filter(x=>x.id!==id);c.entries.splice(index,0,removed);state.auditLog.shift();say(err.message)}
+}
+async function restoreEntryFromTrash(id){
+ const index=state.entryTrash.findIndex(x=>x.id===id);if(index<0)return;const entry=state.entryTrash[index],book=state.cashbooks.find(b=>b.id===entry.originalCashbookId)||state.trash.find(b=>b.id===entry.originalCashbookId);
+ if(!book){say("Die ursprüngliche Kasse wurde nicht gefunden. Bitte stelle zuerst die Kasse wieder her.");return;}
+ state.entryTrash.splice(index,1);book.entries.push({...entry});for(const k of ["originalCashbookId","cashbookName","deletedAt"])delete book.entries[book.entries.length-1][k];audit("Buchung wiederhergestellt",entry.description||entry.id,null,entry);
+ try{await saveCloud();render();say("Buchung wurde wiederhergestellt.")}catch(err){state.entryTrash.splice(index,0,entry);book.entries.pop();say(err.message)}
+}
+function receiptFileIds(entry){return(entry.receipts||[]).map(r=>r.id).filter(Boolean)}
+function isReceiptStillReferenced(fileId){return[...state.cashbooks,...state.trash].some(b=>(b.entries||[]).some(e=>receiptFileIds(e).includes(fileId)))||(state.entryTrash||[]).some(e=>receiptFileIds(e).includes(fileId))}
+async function purgeEntryFromTrash(id){
+ const index=state.entryTrash.findIndex(x=>x.id===id);if(index<0)return;const entry=state.entryTrash[index];
+ if(!confirm('Buchung "'+entry.description+'" endgültig löschen? Zugehörige Belegdateien werden aus dem KassenKompass-OneDrive-Ordner gelöscht, sofern sie nicht noch von einer anderen Buchung verwendet werden.'))return;
+ state.entryTrash.splice(index,1);audit("Buchung endgültig gelöscht",entry.description||id,entry,null);
+ try{await saveCloud();let removedFiles=0,failedFiles=0;for(const fileId of receiptFileIds(entry)){if(isReceiptStillReferenced(fileId))continue;try{await graph("/drives/"+driveId+"/items/"+encodeURIComponent(fileId),{method:"DELETE"});removedFiles++}catch(err){failedFiles++;console.warn("Belegdatei konnte nicht gelöscht werden:",err)}}render();say("Buchung endgültig gelöscht. "+removedFiles+" Belegdatei(en) aus dem KassenKompass-Ordner entfernt."+(failedFiles?" "+failedFiles+" Datei(en) konnten nicht entfernt werden.":""))}
+ catch(err){state.entryTrash.splice(index,0,entry);state.auditLog.shift();say(err.message)}
+}
+document.addEventListener("click",ev=>{const b=ev.target.closest("[data-delete-entry]");if(b)deleteEntry(b.dataset.deleteEntry)});
+document.addEventListener("click",ev=>{
+ const restore=ev.target.closest("[data-restore-entry]");
+ if(restore){restoreEntryFromTrash(restore.dataset.restoreEntry);return;}
+ const purge=ev.target.closest("[data-purge-entry]");
+ if(purge)purgeEntryFromTrash(purge.dataset.purgeEntry);
+});
+function renderYearReport(){
+ const c=active();if(!c)return;const previous=$("reportYear").value;const availableYears=[...new Set([String(new Date().getFullYear()),...(c.entries||[]).map(e=>String(e.date||"").slice(0,4)).filter(y=>/^\d{4}$/.test(y))])].sort().reverse();$("reportYear").innerHTML=availableYears.map(y=>`<option value="${y}">${y}</option>`).join("");$("reportYear").value=availableYears.includes(previous)?previous:availableYears[0];const year=$("reportYear").value,items=c.entries.filter(e=>String(e.date||"").slice(0,4)===year).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+ const t=sums(items),months=Array.from({length:12},(_,i)=>{const m=String(i+1).padStart(2,"0"),a=items.filter(e=>String(e.date||"").slice(5,7)===m);return{m,income:sums(a).income,expense:sums(a).expense,count:a.length}});
+ const cats={};items.forEach(e=>{const k=(e.kind==="income"?"Einnahme · ":"Ausgabe · ")+(e.category||"Ohne Kategorie");cats[k]=(cats[k]||0)+Number(e.amount)});
+ const max=Math.max(1,...months.map(m=>Math.max(m.income,m.expense))),catMax=Math.max(1,...Object.values(cats));
+ $("yearDashboard").innerHTML=`<div class="statgrid"><div class="stat"><span class="muted">Einnahmen</span><b>${euro(t.income)}</b></div><div class="stat"><span class="muted">Ausgaben</span><b>${euro(t.expense)}</b></div><div class="stat"><span class="muted">Jahresüberschuss</span><b>${euro(t.balance)}</b></div><div class="stat"><span class="muted">Offene Erstattungen</span><b>${euro(t.open)}</b></div></div><p class="muted">${items.length} Buchungen im Jahr ${esc(year)}</p><h3>Monatsvergleich</h3>${months.map(m=>`<div style="margin:10px 0"><div class="row between"><b>${new Date(Number(year),Number(m.m)-1,1).toLocaleDateString("de-DE",{month:"long"})}</b><span class="muted">${m.count} Buchungen · Saldo ${euro(m.income-m.expense)}</span></div><div class="muted">Einnahmen ${euro(m.income)}</div><div class="reportbar"><span style="width:${m.income/max*100}%"></span></div><div class="muted">Ausgaben ${euro(m.expense)}</div><div class="reportbar"><span style="width:${m.expense/max*100}%;background:#bd6b45"></span></div></div>`).join("")}<h3 style="margin-top:18px">Kategorien</h3>${Object.entries(cats).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<div style="margin:9px 0"><div class="row between"><span>${esc(k)}</span><b>${euro(v)}</b></div><div class="reportbar"><span style="width:${v/catMax*100}%"></span></div></div>`).join("")||'<p class="muted">Keine Buchungen vorhanden.</p>'}`;
+ $("yearEntries").innerHTML=items.length?`<div class="tablewrap"><table><thead><tr><th>Datum</th><th>Art</th><th>Beschreibung</th><th>Kategorie</th><th>Betrag</th><th>Zahler</th><th>Belege</th></tr></thead><tbody>${items.map(e=>`<tr><td>${esc(e.date)}</td><td>${e.kind==="income"?"Einnahme":"Ausgabe"}</td><td>${esc(e.description)}</td><td>${esc(e.category||"–")}</td><td>${euro(e.amount)}</td><td>${esc(e.payer||"–")}</td><td>${(e.receipts||[]).length}</td></tr>`).join("")}</tbody></table></div>`:'<p class="muted">Keine Buchungen in diesem Jahr.</p>';
+}
+
+function renderBalanceTrend(){
+ const c=active(), host=$("balanceTrendChart"); if(!host)return;
+ const entries=(c?.entries||[]).filter(e=>/^\d{4}-\d{2}-\d{2}$/.test(String(e.date||""))&&Number.isFinite(Number(e.amount))).slice().sort((a,b)=>String(a.date).localeCompare(String(b.date)));
+ if(!entries.length){host.innerHTML='<p class="muted">Noch keine datierten Buchungen vorhanden.</p>';return;}
+ const firstDate=String(entries[0].date), lastDate=String(entries[entries.length-1].date);
+ const startYear=Number(firstDate.slice(0,4)), startMonth=Number(firstDate.slice(5,7));
+ const now=new Date(), currentKey=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0');
+ const endKey=lastDate.slice(0,7)>currentKey?lastDate.slice(0,7):currentKey;
+ const endYear=Number(endKey.slice(0,4)), endMonth=Number(endKey.slice(5,7));
+ const monthly=[];let balance=0,idx=0;
+ for(let y=startYear;y<=endYear;y++)for(let m=(y===startYear?startMonth:1);m<=(y===endYear?endMonth:12);m++){
+  const key=y+'-'+String(m).padStart(2,'0');
+  while(idx<entries.length&&String(entries[idx].date).slice(0,7)<=key){const e=entries[idx++];balance+=(e.kind==='income'?1:-1)*Number(e.amount||0);}
+  monthly.push({key,balance});
+ }
+ const W=760,H=330,L=76,R=20,T=22,B=48,vals=monthly.map(x=>x.balance),min=Math.min(0,...vals),max=Math.max(0,...vals),pad=(max-min)*.12||100,lo=min-pad,hi=max+pad;
+ const x=i=>L+i*(W-L-R)/Math.max(1,monthly.length-1),y=v=>T+(hi-v)*(H-T-B)/(hi-lo);
+ const points=monthly.map((d,i)=>`${x(i).toFixed(1)},${y(d.balance).toFixed(1)}`).join(' ');
+ const ticks=5,grid=Array.from({length:ticks},(_,i)=>{const v=lo+(hi-lo)*i/(ticks-1), yy=y(v);return `<line x1="${L}" y1="${yy}" x2="${W-R}" y2="${yy}" stroke="#e1e9e2"/><text x="${L-9}" y="${yy+4}" text-anchor="end" font-size="11" fill="#66736a">${new Intl.NumberFormat('de-DE',{maximumFractionDigits:0}).format(v)} €</text>`}).join('');
+ const yearLabels=monthly.map((d,i)=>({d,i})).filter(o=>o.d.key.endsWith('-01')||o.i===0).map(o=>`<text x="${x(o.i)}" y="${H-16}" text-anchor="middle" font-size="11" fill="#66736a">${o.d.key.slice(0,4)}</text>`).join('');
+ const latest=monthly[monthly.length-1].balance, first=monthly[0].balance;
+ host.innerHTML=`<div class="muted">Kumulierte Entwicklung · ${monthly[0].key.slice(0,4)} bis ${monthly[monthly.length-1].key.slice(0,4)}</div><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Liniendiagramm des Kassenstands anhand aller Buchungen"><line x1="${L}" y1="${T}" x2="${L}" y2="${H-B}" stroke="#8a9b8d"/><line x1="${L}" y1="${H-B}" x2="${W-R}" y2="${H-B}" stroke="#8a9b8d"/>${grid}<polyline points="${points}" fill="none" stroke="#16804a" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="${x(monthly.length-1)}" cy="${y(latest)}" r="5" fill="#d5a52b" stroke="#fff" stroke-width="2"/>${yearLabels}<text x="${L}" y="15" font-size="11" fill="#66736a">Kassenstand in Euro</text></svg><div class="trend-legend"><span class="muted">Stand nach ältester Buchung: <b>${euro(first)}</b></span><span>Aktueller Stand: <b>${euro(latest)}</b></span></div>`;
+}
+function setReportView(view){
+ const trend=view==='trend';$('reportAnnualView').classList.toggle('hidden',trend);$('reportTrendView').classList.toggle('hidden',!trend);
+ document.querySelectorAll('[data-report-view]').forEach(b=>b.classList.toggle('active',b.dataset.reportView===view));if(trend)renderBalanceTrend();
+}
+document.querySelectorAll('[data-report-view]').forEach(b=>b.addEventListener('click',()=>setReportView(b.dataset.reportView)));
+$("reportYear").addEventListener("change",renderYearReport);
+function showTab(name){document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("active",b.dataset.tab===name));["dashboard","list","new","refunds","people","reports","events","history"].forEach(n=>$("panel-"+n).classList.toggle("hidden",n!==name))}
+async function markRefunded(id){let e=active()?.entries.find(x=>x.id===id);if(!e||!confirm("Erstattung als bezahlt markieren?"))return;const before={...e};e.refunded=true;audit("Erstattung markiert",e.description+" · "+euro(e.amount),before,e);try{await saveCloud();render()}catch(x){say(x.message)}}
+async function switchCash(id){state.active=id;audit("Kasse gewechselt",active()?.name||id);showTab("list");try{await saveCloud();render()}catch(x){say(x.message)}}
+async function deleteCash(id){let c=state.cashbooks.find(x=>x.id===id);if(!c||!confirm('Kasse "'+c.name+'" in den Papierkorb verschieben? Du kannst sie dort wiederherstellen.'))return;state.cashbooks=state.cashbooks.filter(x=>x.id!==id);state.trash.unshift({...c,deletedAt:new Date().toLocaleString("de-DE")});state.active=state.cashbooks[0]?.id||null;audit("Kasse in Papierkorb verschoben",c.name);try{await saveCloud();render();say('Kasse in den Papierkorb verschoben.')}catch(x){say(x.message)}}
+async function restoreCash(id){let c=state.trash.find(x=>x.id===id);if(!c)return;if(state.cashbooks.some(x=>x.id===id)){say('Diese Kasse ist bereits vorhanden.');return;}state.trash=state.trash.filter(x=>x.id!==id);let restored={...c};delete restored.deletedAt;state.cashbooks.push(restored);state.active=id;audit("Kasse wiederhergestellt",restored.name);try{await saveCloud();render();showTab('list');say('Kasse wurde wiederhergestellt.')}catch(x){say(x.message)}}
+async function purgeCash(id){let c=state.trash.find(x=>x.id===id);if(!c||!confirm('Kasse "'+c.name+'" endgültig aus dem Papierkorb entfernen? Die Buchungsdaten können danach nicht mehr über KassenKompass wiederhergestellt werden.'))return;state.trash=state.trash.filter(x=>x.id!==id);audit("Kasse endgültig gelöscht",c.name);try{await saveCloud();render();say('Kasse endgültig aus dem Papierkorb entfernt.')}catch(x){say(x.message)}}
+document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>showTab(b.dataset.tab)));
+$("kind").addEventListener("change",()=>$("payerFields").classList.toggle("hidden",$("kind").value!=="expense"));
+function chosenFiles(){return [...$("attachments").files,...$("cameraInput").files]}
+function updateChosenFiles(){$("selectedFiles").textContent=chosenFiles().map(f=>f.name).join(" · ")}
+$("attachments").addEventListener("change",updateChosenFiles);$("cameraInput").addEventListener("change",updateChosenFiles);$("fileBtn").addEventListener("click",()=>$("attachments").click());
+$("entryForm").addEventListener("submit",async ev=>{
+ ev.preventDefault();let c=active();if(!c)return say("Bitte zuerst eine Kasse anlegen.");let btn=$("saveBtn");btn.disabled=true;
+ try{say("Belege werden hochgeladen …");let receipts=[];for(let f of chosenFiles()){if(f.size>15*1024*1024)throw Error("Datei zu groß: "+f.name+" (max. 15 MB).");receipts.push(await uploadReceipt(f,$("date").value.slice(0,4)))}
+ const values={kind:$("kind").value,date:$("date").value,amount:Number($("amount").value),category:$("category").value.trim(),description:$("description").value.trim(),payer:$("kind").value==="expense"?$("payer").value.trim():"",reimburse:$("kind").value==="expense"&&$("reimburse").value==="yes",note:$("note").value.trim(),eventId:$("entryEvent").value||null};
+ if(values.category&&!state.categories.includes(values.category))state.categories.push(values.category);
+ const wasEditing=!!editingEntryId;
+ if(editingEntryId){let existing=c.entries.find(x=>x.id===editingEntryId);if(!existing)throw Error("Buchung nicht gefunden.");const before={...existing};Object.assign(existing,values);existing.receipts=[...(existing.receipts||[]),...receipts];audit("Buchung bearbeitet",values.description+" · "+euro(values.amount),before,existing);await organizeExistingReceipts();}
+ else{const created={id:crypto.randomUUID(),...values,refunded:false,receipts};c.entries.push(created);audit("Buchung erstellt",values.description+" · "+euro(values.amount),null,created);}
+ await saveCloud();cancelEdit();render();showTab("list");say(wasEditing?"Buchung aktualisiert.":"Buchung und Belege gespeichert.");
+ }catch(x){say(x.message||String(x))}finally{btn.disabled=false}
+});
+
+// Veranstaltungen: Anlage, Bearbeitung und Archivierung mit Änderungsprotokoll.
+let editingEventId=null;
+function resetEventForm(){editingEventId=null;$("eventForm").reset();$("eventSaveBtn").textContent="Veranstaltung erstellen";$("eventCancelBtn").classList.add("hidden")}
+$("eventCancelBtn").addEventListener("click",resetEventForm);
+$("eventForm").addEventListener("submit",async ev=>{ev.preventDefault();const name=$("eventName").value.trim();if(!name)return;let target=null,before=null,isNew=!editingEventId;const data={name,date:$("eventDate").value,budget:Number($("eventBudget").value)||0,note:$("eventNote").value.trim(),status:"active"};
+ if(editingEventId){target=state.events.find(x=>x.id===editingEventId);if(!target)return;before={...target};data.status=target.status;Object.assign(target,data);audit("Veranstaltung bearbeitet",name,before,target)}else{target={id:crypto.randomUUID(),...data,createdAt:new Date().toISOString()};state.events.unshift(target);audit("Veranstaltung erstellt",name,null,target)}
+ try{await saveCloud();resetEventForm();render();say("Veranstaltung gespeichert.")}catch(err){if(isNew)state.events=state.events.filter(x=>x.id!==target.id);else Object.assign(target,before);state.auditLog.shift();render();say("Veranstaltung wurde nicht gespeichert: "+err.message)}
+});
+$("eventsList").addEventListener("click",async ev=>{const edit=ev.target.closest("[data-event-edit]"),archive=ev.target.closest("[data-event-archive]"),unarchive=ev.target.closest("[data-event-unarchive]");if(edit){const item=state.events.find(x=>x.id===edit.dataset.eventEdit);if(!item)return;editingEventId=item.id;$("eventName").value=item.name;$("eventDate").value=item.date||"";$("eventBudget").value=item.budget||"";$("eventNote").value=item.note||"";$("eventSaveBtn").textContent="Änderungen speichern";$("eventCancelBtn").classList.remove("hidden");$("eventName").focus();return}const button=archive||unarchive;if(!button)return;const item=state.events.find(x=>x.id===button.dataset.eventArchive||x.id===button.dataset.eventUnarchive);if(!item)return;const before={...item};item.status=archive?"archived":"active";audit(archive?"Veranstaltung archiviert":"Veranstaltung reaktiviert",item.name,before,item);try{await saveCloud();render();say("Veranstaltungsstatus gespeichert.")}catch(err){Object.assign(item,before);state.auditLog.shift();say(err.message)}});
+// Belegscanner: OCR läuft lokal im Browser; das Foto wird als Originalbeleg angehängt.
+function appendAttachment(file){if(!file)return;const dt=new DataTransfer();[...$("attachments").files].forEach(f=>dt.items.add(f));if(![...dt.files].some(f=>f.name===file.name&&f.size===file.size))dt.items.add(file);$("attachments").files=dt.files;updateChosenFiles()}
+async function prepareReceiptForOcr(file){const bitmap=await createImageBitmap(file),scale=Math.min(1,2000/Math.max(bitmap.width,bitmap.height)),canvas=document.createElement("canvas");canvas.width=Math.max(1,Math.round(bitmap.width*scale));canvas.height=Math.max(1,Math.round(bitmap.height*scale));const ctx=canvas.getContext("2d");ctx.filter="grayscale(1) contrast(1.18)";ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close?.();return canvas}
+async function recognizeReceipt(file){if(!file)return;appendAttachment(file);$("scanStatus").textContent="Beleg wird vorbereitet …";try{if(!window.Tesseract){await new Promise((resolve,reject)=>{const script=document.createElement("script");script.src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";script.onload=resolve;script.onerror=()=>reject(Error("Texterkennung konnte nicht geladen werden. Bitte Internetverbindung prüfen."));document.head.appendChild(script)})}$("scanStatus").textContent="Foto wird optimiert und Text erkannt …";const imageForOcr=await prepareReceiptForOcr(file);const worker=await Tesseract.createWorker("deu");let result;try{result=await worker.recognize(imageForOcr)}finally{await worker.terminate()}const raw=result.data.text||"",lines=raw.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);if(!raw.trim())throw Error("Auf dem Foto wurde kein lesbarer Text erkannt.");
+ const money=/(-?\d{1,3}(?:[. ]\d{3})*,\d{2}|-?\d+,\d{2}|-?\d+\.\d{2})/g;const toNumber=v=>Number(v.replace(/\s/g,"").replace(/\.(?=\d{3}(?:,|$))/g,"").replace(",","."));let amount=null;
+ for(let i=lines.length-1;i>=0;i--){if(/summe|gesamt|zu zahlen|endbetrag|rechnungsbetrag|total|betrag/i.test(lines[i])){const matches=[...lines[i].matchAll(money)];if(matches.length){amount=toNumber(matches[matches.length-1][1]);break}}}
+ if(amount===null){let all=[];for(const line of lines){for(const m of line.matchAll(money)){const n=toNumber(m[1]);if(Number.isFinite(n)&&n>0)all.push(n)}}if(all.length)amount=Math.max(...all)}
+ const dateMatch=raw.match(/\b(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{2,4})\b/);if(dateMatch){let y=dateMatch[3].length===2?"20"+dateMatch[3]:dateMatch[3];$("date").value=y+"-"+dateMatch[2].padStart(2,"0")+"-"+dateMatch[1].padStart(2,"0")}
+ const merchant=lines.find(x=>x.length>2&&!/^(?:bon|kassenbon|quittung|rechnung|datum|uhrzeit|www\.|http)/i.test(x)&&!/^\d/.test(x));if(merchant&&!$("description").value.trim())$("description").value="Einkauf bei "+merchant.slice(0,70);
+ if(amount!==null&&Number.isFinite(amount))$("amount").value=amount.toFixed(2);else $("scanStatus").textContent="Text erkannt, aber kein sicherer Gesamtbetrag gefunden. Bitte Betrag manuell eintragen.";
+ if(/bäck|baeck|brot|konditor/i.test(raw))$("category").value="Verpflegung";else if(/tankstelle|kraftstoff|diesel|benzin/i.test(raw))$("category").value="Fahrtkosten";else if(/getränk|getraenk|wasser|cola/i.test(raw))$("category").value="Getränke";
+ $("scanStatus").textContent=(amount!==null?"Erkennung abgeschlossen. Bitte Betrag, Datum und Händler kontrollieren.":"Text erkannt; Gesamtbetrag bitte manuell ergänzen.");say("Beleg erkannt. Bitte die vorgeschlagenen Angaben prüfen.");
+ }catch(err){$("scanStatus").textContent="Texterkennung nicht vollständig: "+err.message+" Das Foto bleibt als Beleg angehängt; du kannst die Buchung manuell ergänzen."}}
+$("scanCameraBtn").addEventListener("click",()=>$("scanInput").click());$("scanGalleryBtn").addEventListener("click",()=>$("galleryScanInput").click());$("scanInput").addEventListener("change",()=>{const f=$("scanInput").files[0];recognizeReceipt(f);$("scanInput").value=""});$("galleryScanInput").addEventListener("change",()=>{const f=$("galleryScanInput").files[0];recognizeReceipt(f);$("galleryScanInput").value=""});
+
+$("addCategory").addEventListener("click",async()=>{
+ const name=$("newCategory").value.trim();
+ if(!name)return;
+ if(state.categories.some(x=>x.toLocaleLowerCase("de-DE")===name.toLocaleLowerCase("de-DE"))){say("Diese Kategorie gibt es bereits.");return;}
+ state.categories.push(name);$("newCategory").value="";
+ try{await saveCloud();render();say("Kategorie hinzugefügt und synchronisiert.");}
+ catch(e){say("Kategorie lokal ergänzt, aber nicht synchronisiert: "+e.message);render();}
+});
+$("categoryManager").addEventListener("click",async ev=>{
+ const b=ev.target.closest("[data-remove-category]");if(!b)return;
+ const i=Number(b.dataset.removeCategory),removed=state.categories[i];if(removed===undefined)return;
+ if(!confirm("Kategorie „"+removed+"“ aus den Vorschlägen entfernen? Bestehende Buchungen bleiben erhalten."))return;
+ state.categories.splice(i,1);
+ try{await saveCloud();render();say("Kategorie aus den Vorschlägen entfernt.");}
+ catch(e){say("Entfernung konnte nicht synchronisiert werden: "+e.message);render();}
+});
+
+$("createCash").addEventListener("click",async()=>{let name=$("cashName").value.trim();if(!name)return;state.cashbooks.push({id:crypto.randomUUID(),name,entries:[]});state.active=state.cashbooks.at(-1).id;audit("Kasse erstellt",name);$("cashName").value="";try{await saveCloud();render()}catch(x){say(x.message)}});
+$("exportJsonBtn").addEventListener("click",()=>downloadBlob(new Blob([JSON.stringify(state,null,2)],{type:"application/json"}),"KassenKompass-Backup.json"));
+$("manageToggle").addEventListener("click",()=>{
+ const content=$("manageContent"),open=content.classList.contains("hidden");
+ $("accountDropdownContent").classList.add("hidden");
+ $("accountToggle").setAttribute("aria-expanded","false");$("accountChevron").textContent="⌄";
+ content.classList.toggle("hidden",!open);
+ $("manageToggle").setAttribute("aria-expanded",String(open));$("manageChevron").textContent=open?"⌃":"⌄";
+ if(open)loadBackups();
+});
+function downloadBlob(blob,name){let a=document.createElement("a"),url=URL.createObjectURL(blob);a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1500)}
+async function archiveCompletedYears(){
+ const currentYear=new Date().getFullYear();
+ const years=[...new Set([...state.cashbooks,...state.trash].flatMap(b=>(b.entries||[]).map(e=>String(e.date||"").slice(0,4))).filter(y=>/^\d{4}$/.test(y)&&Number(y)<currentYear))].sort();
+ for(const year of years){
+  if(typeof XLSX==="undefined")continue;
+  const all=[...state.cashbooks,...state.trash].flatMap(b=>(b.entries||[]).filter(e=>String(e.date||"").slice(0,4)===year).map(e=>({...e,cashbook:b.name})));
+  const rows=all.sort((a,b)=>String(a.date).localeCompare(String(b.date))).map(e=>({"Kasse":e.cashbook,"Datum":e.date,"Art":e.kind==="income"?"Einnahme":"Ausgabe","Beschreibung":e.description,"Kategorie":e.category||"","Betrag EUR":Number(e.amount),"Bezahlt von":e.payer||"","Erstattung nötig":e.reimburse?"Ja":"Nein","Erstattet":e.refunded?"Ja":"Nein","Offene Erstattung EUR":e.kind==="expense"&&e.reimburse&&!e.refunded?Number(e.amount):0,"Notiz":e.note||"","Belege":(e.receipts||[]).map((r,i)=>r.name||("Beleg "+(i+1))).join(", ")}));
+  const total=sums(all),wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([["KassenKompass – Jahresabschluss"],["Jahr",year],["Buchungen",all.length],["Einnahmen EUR",total.income],["Ausgaben EUR",total.expense],["Saldo EUR",total.balance],["Offene Erstattungen EUR",total.open]]),"Übersicht");
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(rows.length?rows:[{"Hinweis":"Keine Buchungen"}]),"Alle Buchungen");
+  const monthly=Array.from({length:12},(_,i)=>{const m=String(i+1).padStart(2,"0"),part=all.filter(e=>String(e.date||"").slice(5,7)===m),v=sums(part);return[new Date(Number(year),i,1).toLocaleDateString("de-DE",{month:"long"}),v.income,v.expense,v.balance,part.length]});
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([["Monat","Einnahmen EUR","Ausgaben EUR","Saldo EUR","Buchungen"],...monthly]),"Monatsvergleich");
+  const cats={};all.forEach(e=>{const k=(e.kind==="income"?"Einnahme · ":"Ausgabe · ")+(e.category||"Ohne Kategorie");cats[k]=(cats[k]||0)+Number(e.amount)});
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([["Kategorie","Summe EUR"],...Object.entries(cats)]),"Kategorien");
+  const folders=await getYearFolder(year),blob=new Blob([XLSX.write(wb,{bookType:"xlsx",type:"array"})],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
+  const existing=await(await graph("/drives/"+driveId+"/items/"+folders.yearId+"/children?$select=id,name,file")).json(),old=existing.value.find(x=>x.name===year+".xlsx"&&x.file);
+  const url=old?"/drives/"+driveId+"/items/"+old.id+"/content":"/drives/"+driveId+"/items/"+folders.yearId+":/"+year+".xlsx:/content";
+  const response=await fetch(GRAPH+url,{method:"PUT",headers:{Authorization:"Bearer "+await token(),"Content-Type":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"},body:blob});
+  if(!response.ok)throw Error("Jahresabschluss "+year+" konnte nicht in OneDrive gespeichert werden.");
+ }
+}
+function exportExcel(period,value){
+ if(typeof XLSX==="undefined")throw Error("Excel-Bibliothek konnte nicht geladen werden. Bitte Internetverbindung prüfen.");
+ let c=active();if(!c)throw Error("Keine aktive Kasse.");let filtered=c.entries.filter(e=>period==="month"?String(e.date||"").slice(0,7)===value:String(e.date||"").slice(0,4)===value);
+ let sumsData=sums(filtered),cats={};filtered.forEach(e=>{let k=(e.kind==="income"?"Einnahme: ":"Ausgabe: ")+(e.category||"Ohne Kategorie");cats[k]=(cats[k]||0)+Number(e.amount)});
+ let rows=filtered.map(e=>({"Datum":e.date,"Art":e.kind==="income"?"Einnahme":"Ausgabe","Beschreibung":e.description,"Kategorie":e.category||"","Betrag EUR":Number(e.amount),"Bezahlt von":e.payer||"","Erstattung nötig":e.reimburse?"Ja":"Nein","Erstattet":e.refunded?"Ja":"Nein","Offene Erstattung EUR":e.kind==="expense"&&e.reimburse&&!e.refunded?Number(e.amount):0,"Notiz":e.note||"","Anzahl Belege":(e.receipts||[]).length,"Belegdateien":(e.receipts||[]).map(r=>r.name).join("; ")}));
+ let wb=XLSX.utils.book_new(),summary=[["KassenKompass – Auswertung"],["Kasse",c.name],["Zeitraum",value],["Anzahl Buchungen",filtered.length],["Einnahmen EUR",sumsData.income],["Ausgaben EUR",sumsData.expense],["Saldo EUR",sumsData.balance],["Offene Erstattungen EUR",sumsData.open]];
+ XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(summary),"Übersicht");
+ XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(rows.length?rows:[{"Hinweis":"Keine Buchungen im Zeitraum"}]),"Buchungen");
+ XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([["Kategorie","Summe EUR"],...Object.entries(cats)]),"Kategorien");
+ if(period==="year"){let monthly=Array.from({length:12},(_,i)=>{let m=String(i+1).padStart(2,"0"),a=filtered.filter(e=>String(e.date||"").slice(5,7)===m),z=sums(a);return[ new Date(Number(value),i,1).toLocaleDateString("de-DE",{month:"long"}),z.income,z.expense,z.balance,a.length]});XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([["Monat","Einnahmen EUR","Ausgaben EUR","Saldo EUR","Buchungen"],...monthly]),"Monatsvergleich");}
+ let file="KassenKompass_"+c.name.replace(/[^a-z0-9_-]/gi,"_")+"_"+(period==="month"?"Monat_":"Jahr_")+value+".xlsx";
+ XLSX.writeFile(wb,file);$("reportStatus").textContent="Excel-Datei erstellt: "+file;
+}
+$("monthExcel").addEventListener("click",()=>{try{let v=$("reportMonth").value;if(!v)throw Error("Bitte einen Monat auswählen.");exportExcel("month",v)}catch(x){$("reportStatus").textContent=x.message}});
+$("yearExcel").addEventListener("click",()=>{try{let v=$("reportYear").value;if(!v)throw Error("Bitte ein Jahr auswählen.");exportExcel("year",v)}catch(x){$("reportStatus").textContent=x.message}});
+$("syncBtn").addEventListener("click",async()=>{try{say("Synchronisiere …");await initializeStorage();say("Synchronisierung abgeschlossen.")}catch(x){setSyncState("Synchronisierung fehlgeschlagen",false);say(x.message)}});
+$("refreshBackups").addEventListener("click",loadBackups);$("restoreBackup").addEventListener("click",restoreSelectedBackup);
+$("loginBtn").addEventListener("click",()=>{
+  say("Microsoft-Anmeldung wird geöffnet …");
+  msalApp.loginRedirect({scopes:SCOPES}).catch(x=>{
+    say(x.message || String(x));
+  });
+});
+$("logoutBtn").addEventListener("click",async()=>{try{await msalApp.logoutPopup({account});location.reload()}catch(x){say(x.message)}});
+(function initReports(){let y=new Date().getFullYear();$("reportMonth").value=new Date().toISOString().slice(0,7);for(let n=y-3;n<=y+1;n++){let o=document.createElement("option");o.value=String(n);o.textContent=n;if(n===y)o.selected=true;$("reportYear").appendChild(o)}})();
+(async()=>{
+  let a=msalApp.getAllAccounts()[0];
+  if(a){
+    account=a;
+    msalApp.setActiveAccount(a);
+    $("pwaPanel").classList.add("hidden");
+
+    $("accountStatus").textContent="Angemeldet als: "+a.username;$("loginBtn").classList.add("hidden");$("logoutBtn").classList.remove("hidden");$("syncBtn").classList.remove("hidden");try{await initializeStorage();updateHeaderAccount();$("app").classList.remove("hidden");$("date").value=new Date().toISOString().slice(0,10)}catch(x){say(x.message)}}})();
+// Begrüßung wechselt bei jedem Öffnen der App durch deutsche Regionen
+(()=>{
+ const greetings=["Grüß dich!","Moin Moin!","Servus!","Grüß Gott!","Tach auch!","Ei Gude!","Moinsen!","Griaß di!","Salli!","Hallöchen!","Na, alles klar?","Guten Tag!"];
+ let previous="";try{previous=localStorage.getItem("kassenkompass-last-greeting")||""}catch(_){}
+ const choices=greetings.filter(g=>g!==previous),greeting=choices[Math.floor(Math.random()*choices.length)]||greetings[0];
+ $("welcomeGreeting").textContent=greeting;
+ try{localStorage.setItem("kassenkompass-last-greeting",greeting)}catch(_){}
+})();
+
+// Kontobereich im Header
+function updateHeaderAccount() {
+  const loggedIn = !!account;
+
+  $("headerConnectionStatus").textContent = "Konto & Synchronisierung";
+
+  $("accountChevron").textContent = "⌄";
+
+  $("accountEmail").textContent =
+    loggedIn ? account.username : "";
+
+  $("headerLastSync").textContent =
+    loggedIn
+      ? ($("lastSync").textContent || "Noch nicht synchronisiert")
+      : "Bitte anmelden, um OneDrive zu verwenden";
+
+  $("headerSyncBtn").classList.toggle("hidden", !loggedIn);
+  $("headerLogoutBtn").classList.toggle("hidden", !loggedIn);
+  $("headerLoginBtn").classList.toggle("hidden", loggedIn);
+}
+
+// Auf- und Zuklappen
+$("accountToggle").addEventListener("click", () => {
+  const content = $("accountDropdownContent"),open=content.classList.contains("hidden");
+  $("manageContent").classList.add("hidden");
+  $("manageToggle").setAttribute("aria-expanded","false");$("manageChevron").textContent="⌄";
+  content.classList.toggle("hidden",!open);
+  $("accountToggle").setAttribute("aria-expanded",String(open));
+  $("accountChevron").textContent=open?"⌃":"⌄";
+});
+
+// Manuell synchronisieren
+$("headerSyncBtn").addEventListener("click", async () => {
+  try {
+    say("Synchronisiere …");
+    await initializeStorage();
+    updateHeaderAccount();
+    say("Synchronisierung abgeschlossen.");
+  } catch (x) {
+    setSyncState("Synchronisierung fehlgeschlagen", false);
+    say(x.message);
+  }
+});
+
+// Abmelden
+$("headerLogoutBtn").addEventListener("click", async () => {
+  try {
+    await msalApp.logoutPopup({account});
+    location.reload();
+  } catch (x) {
+    say(x.message);
+  }
+});
+
+// Anmelden
+$("headerLoginBtn").addEventListener("click", () => {
+  say("Microsoft-Anmeldung wird geöffnet …");
+  msalApp.loginRedirect({scopes: SCOPES}).catch(x => {
+    say(x.message || String(x));
+  });
+});
+
+// Anfangszustand anzeigen
+updateHeaderAccount();
+// PWA: Installationshinweis, Offline-Status und kontrollierte Updates
+(()=>{
+ const installBtn=$("installBtn"),offline=$("offlineNotice"),update=$("updateNotice"),reload=$("reloadUpdateBtn");
+ let installEvent=null,waiting=null,reloading=false;
+ const updateNetwork=()=>offline.classList.toggle("hidden",navigator.onLine);
+ addEventListener("online",updateNetwork);addEventListener("offline",updateNetwork);updateNetwork();
+ addEventListener("beforeinstallprompt",e=>{e.preventDefault();installEvent=e;installBtn.classList.remove("hidden")});
+ installBtn.addEventListener("click",async()=>{if(!installEvent)return;installEvent.prompt();await installEvent.userChoice;installEvent=null;installBtn.classList.add("hidden")});
+ reload.addEventListener("click",()=>{if(waiting)waiting.postMessage({type:"SKIP_WAITING"});else location.reload()});
+ if("serviceWorker" in navigator){
+  navigator.serviceWorker.register("./sw.js").then(reg=>{
+   reg.update().catch(()=>{});
+   if(reg.waiting){waiting=reg.waiting;update.classList.remove("hidden")}
+   reg.addEventListener("updatefound",()=>{const w=reg.installing;if(!w)return;w.addEventListener("statechange",()=>{if(w.state==="installed"&&navigator.serviceWorker.controller){waiting=reg.waiting||w;update.classList.remove("hidden")}})});
+   addEventListener("focus",()=>reg.update().catch(()=>{}));
+  }).catch(e=>console.warn("Service Worker:",e));
+  navigator.serviceWorker.addEventListener("controllerchange",()=>{if(reloading)return;reloading=true;location.reload()});
+ }
+})();
+
+</script>
+</body>
+</html>
